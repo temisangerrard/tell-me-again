@@ -33,16 +33,22 @@ function render() {
   host = app;
   ({0: welcome, 1: nameStep, 2: colorStep, 3: startStep, 4: makeStep, 5: topicsStep, 6: inviteStep, 7: home}[S.step] || welcome)();
 }
+// Sign-up is two screens: the family's name (1), then whose stories to keep (6). Steps 2 to 5 stay only for anyone part way through
+// the old sign-up; their settings live under Family. Step numbers are saved on the device, so they don't change.
+const FLOW = [1, 6];
+const flowNext = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) + 1] ?? s + 1) : 6;
+const flowBack = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) - 1] ?? s - 1) : 1;
 // One question per screen: back + progress on top, big headline, one pill button pinned to the bottom.
 function screen(n, title, sub, body, next = "Continue") {
+  const at = Math.max(1, FLOW.indexOf(S.step) + 1);
   const el = $(`<section class="screen">
     <div class="top"><button class="back" id="b" aria-label="Back" type="button">${ICON.back}</button>
-      <div class="bar" role="img" aria-label="Step ${n} of 6">${[...Array(6)].map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>
+      <div class="bar" role="img" aria-label="Step ${at} of ${FLOW.length}">${FLOW.map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>
     <div class="content"><h2 class="display">${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ""}${body}</div>
     <div class="dock"><button class="cta" id="n" type="button">${next}</button></div></section>`);
   host.append(el);
-  el.querySelector("#b").onclick = () => go(S.step - 1);
-  el.querySelector("#n").onclick = () => go(S.step + 1);
+  el.querySelector("#b").onclick = () => go(flowBack(S.step));
+  el.querySelector("#n").onclick = () => go(flowNext(S.step));
   return el;
 }
 

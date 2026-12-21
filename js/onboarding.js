@@ -2,10 +2,10 @@
 // Landing, sign in, onboarding steps, people list
 /* ---------- onboarding ---------- */
 const FAQ = `<div class="faq">
-      <details><summary>Does my family need an account?</summary><p>No. Start your family on this device and share a room link. Guests enter their name to join. Account sign-in is still in development.</p></details>
-      <details><summary>Where do the recordings go?</summary><p>Recordings and transcripts stay on the device that saves them. Download a copy to keep a backup. If you choose transcription, that recording is sent to the speech service for processing.</p></details>
-      <details><summary>Can we speak our own language?</summary><p>You can record in any language. Transcription offers English, French, Portuguese, Arabic, Yoruba, Hausa and Swahili; accuracy varies. Igbo and Nigerian Pidgin aren't supported yet.</p></details>
-      <details><summary>What can we make today?</summary><p>Record and download audio, edit transcripts, back up your family archive, and make a magazine to print or save as PDF. Storybooks and films are previews.</p></details>
+      <details><summary>How does my family join?</summary><p>Share a link. They tap it and type their name.</p></details>
+      <details><summary>Where do the recordings go?</summary><p>They stay on your phone. Download a copy any time. When you ask for text, the recording goes to our speech service and the words come back.</p></details>
+      <details><summary>What languages work?</summary><p>Record in any language. Text comes in English, French, Portuguese, Arabic, Yoruba, Hausa and Swahili.</p></details>
+      <details><summary>What can we make?</summary><p>A family magazine of their stories, to print or save as a PDF, plus every recording and transcript to download.</p></details>
     </div>`;
 function welcome() {
   const el = $(`<section class="welcome">
@@ -13,7 +13,7 @@ function welcome() {
     <div class="landing-hero">
       <div class="hero2">
         <h1>Keep the stories only <mark>your family</mark> can tell.</h1>
-        <p class="sub">Ask a good question. Record their voice. Save the names, recipes and memories you want the next generation to know.</p>
+        <p class="sub">Ask your parents one good question at a time. Their answers become a book the whole family keeps.</p>
         <div class="row"><button class="cta" id="go" type="button">Start your family</button><a class="textlink" href="#product-example">See an example ↓</a></div>
         <p class="fine">Free to start. Your family can join by link.</p>
       </div>
@@ -120,11 +120,9 @@ function nameStep() {
       <input class="inp" id="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" value="${esc(S.name)}" placeholder="e.g. ${pick(SUR)}"></label>
     <label class="field"><span class="lbl">Your name</span>
       <input class="inp sm" id="myname" type="text" maxlength="30" autocomplete="off" enterkeyhint="next" value="${esc(S.me.name)}"></label>
-    <label class="field"><span class="lbl">A saying your family lives by <small>(optional)</small></span>
-      <input class="inp sm" id="saying" type="text" maxlength="90" autocomplete="off" enterkeyhint="next" value="${esc(S.saying)}" placeholder="The one your mum always says"></label>
     `);
-  const sync = () => { S.name = el.querySelector("#name").value.trim(); S.saying = el.querySelector("#saying").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); el.querySelector("#n").disabled = !famName(S.name); };
-  el.querySelectorAll("input").forEach((i) => i.oninput = sync); sync(); enterNext(el, () => go(2));
+  const sync = () => { S.name = el.querySelector("#name").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); el.querySelector("#n").disabled = !famName(S.name); };
+  el.querySelectorAll("input").forEach((i) => i.oninput = sync); sync(); enterNext(el, () => go(flowNext(1)));
 }
 
 function colorStep() {
@@ -188,7 +186,7 @@ function topicsStep() {
 }
 
 function inviteStep() {
-  const el = screen(6, "Who's in your family?", "", ``, "Done");
+  const el = screen(6, "Whose stories do you want to keep?", "", ``, "Done");
   peopleEditor(el.querySelector(".content"));
   el.querySelector("#n").onclick = () => { reseat(); go(7); };
 }
