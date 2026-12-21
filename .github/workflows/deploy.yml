@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' # a manual run can pick any branch; only main ever reaches production
     runs-on: ubuntu-latest
     environment: production
     steps:
