@@ -11,13 +11,15 @@ async function createBackup() {
   if (live || activeVoiceRecording || restoring || txBusy.size) throw new Error("Finish recording or transcription before making a backup.");
   const family = structuredClone(S), recordings = [], snapshot = clips.map(c => ({ ...c }));
   let bytes = 0;
+  const b64 = async (blob) => { const data = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < data.length; i += 32768) s += String.fromCharCode(...data.subarray(i, i + 32768)); return btoa(s); };
   for (const c of snapshot) {
-    bytes += c.blob.size;
+    bytes += c.blob.size + (c.photo ? c.photo.size : 0);
     if (bytes > BACKUP_LIMIT * .7) throw new Error("This archive is too large for one backup. Save the audio files individually.");
     const data = new Uint8Array(await c.blob.arrayBuffer()); let binary = "";
     for (let i = 0; i < data.length; i += 32768) binary += String.fromCharCode(...data.subarray(i, i + 32768));
     recordings.push({ id: c.id, q: c.q, ...(c.who ? { who: c.who } : {}), at: c.at, dur: c.dur, type: c.blob.type, size: c.blob.size, audio: btoa(binary),
-      ...(c.text !== undefined ? { text: c.text, tx: c.tx || "typed", txAt: c.txAt } : {}), ...(c.recordingConsent ? { recordingConsent: c.recordingConsent } : {}) });
+      ...(c.text !== undefined ? { text: c.text, tx: c.tx || "typed", txAt: c.txAt } : {}), ...(c.recordingConsent ? { recordingConsent: c.recordingConsent } : {}),
+      ...(c.photo ? { photoType: c.photo.type || "image/jpeg", photoSize: c.photo.size, photo: await b64(c.photo) } : {}) });
   }
   return JSON.stringify({ app: "Tell Me Again", version: 1, exportedAt: new Date().toISOString(), family, theme: getTheme(), recordings });
 }
@@ -79,6 +81,13 @@ function parseBackup(text) {
       if (!object(c.recordingConsent) || !["in-person", "remote"].includes(c.recordingConsent.method) || !number(c.recordingConsent.at, 8640000000000000)) return bad();
       out.recordingConsent = { method: c.recordingConsent.method, at: c.recordingConsent.at };
     }
+    if (c.photo !== undefined) { // a photo that goes with the story
+      if (typeof c.photo !== "string" || !string(c.photoType, 40) || !/^image\/(jpeg|png|webp|gif)$/i.test(c.photoType) || !Number.isInteger(c.photoSize) || !number(c.photoSize, BACKUP_LIMIT)) return bad();
+      if (c.photo.length !== 4 * Math.ceil(c.photoSize / 3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(c.photo)) return bad();
+      let pb; try { pb = atob(c.photo); } catch { return bad(); } if (pb.length !== c.photoSize) return bad();
+      const px = new Uint8Array(pb.length); for (let i = 0; i < pb.length; i++) px[i] = pb.charCodeAt(i);
+      out.photo = new Blob([px], { type: c.photoType });
+    }
     return out;
   });
   return { family, recordings, theme: b.theme || "white" };
@@ -98,8 +107,8 @@ async function restoreBackup(backup) {
     for (const [k, v] of previous) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
     throw new Error("The backup couldn't be restored. Your existing recordings were kept.", { cause: e });
   } finally { restoring = false; }
-  clips.forEach(c => URL.revokeObjectURL(c.url));
-  clips = backup.recordings.map(c => ({ ...c, url: URL.createObjectURL(c.blob) })).sort((a,b) => b.at-a.at);
+  clips.forEach(dropUrls);
+  clips = backup.recordings.map(withUrls).sort((a,b) => b.at-a.at);
   S = backup.family; game = null; ayo = null; whot = null; lastGame = null;
   render();
 }
@@ -120,7 +129,7 @@ function backupControls(parent, allowDownload = true) {
       let text = await file.text();
       if (isSealed(text)) { for (;;) { const pass = await askSeal(false); if (pass === null) return; try { text = await openBackup(text, pass); break; } catch (e) { status.textContent = e.message; } } status.textContent = ""; }
       const backup = parseBackup(text);
-      const b = $(`<div><h2>Restore ${esc(backup.family.name || "family")}?</h2><p class="para" style="margin:16px 0">${backup.recordings.length} recordings. Replaces the family details and recordings on this device. Download a backup first if you want to keep them.</p><button class="cta" type="button">Replace and restore</button><p role="status" class="err"></p></div>`);
+      const b = $(`<div><h2>Restore ${esc(backup.family.name || "family")}?</h2><p class="para" style="margin:16px 0">${backup.recordings.length} ${backup.recordings.length === 1 ? "story" : "stories"}. Replaces the family and stories on this device. Download a backup first if you want to keep them.</p><button class="cta" type="button">Replace and restore</button><p role="status" class="err"></p></div>`);
       const close = sheet("Restore family backup", b); b.append(closeBtn(close));
       b.querySelector(".cta").onclick = async e => {
         e.currentTarget.disabled = true;

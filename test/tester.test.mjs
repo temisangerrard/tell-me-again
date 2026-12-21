@@ -10,7 +10,7 @@ test("the backup nudge waits for a recording, then asks, then goes quiet after a
   assert.equal(fam(w, d).querySelector(".nudge"), null, "nothing to lose yet");
   w.eval("clips = [{ id: 1, at: 1 }]");
   const box = fam(w, d);
-  assert.match(box.querySelector(".nudge").textContent, /only on this phone/);
+  assert.match(box.querySelector(".nudge").textContent, /on this phone/);
   w.localStorage.setItem("sitting-lastbackup", String(Date.now()));
   assert.equal(fam(w, d).querySelector(".nudge"), null, "just backed up");
   w.localStorage.setItem("sitting-lastbackup", String(Date.now() - 20 * 864e5));

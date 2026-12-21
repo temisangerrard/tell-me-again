@@ -10,6 +10,10 @@ const THEMES = [["white", "Clean white", "Bright and quiet"], ["warm", "Warm", "
 const THEME_BG = { white: "#fcfcfa", warm: "#fbf5ec", night: "#0b0b0c" };
 const getTheme = () => { const t = lsGet("sitting-theme"); return THEMES.some(([k]) => k === t) ? t : "white"; };
 function applyTheme(t = getTheme()) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = THEME_BG[t]; }
+// Text size: scales everything set in rem, which is the app's text.
+const TEXT_SIZES = [["m", "Standard", "100%"], ["l", "Large", "115%"], ["xl", "Largest", "130%"]];
+const getTextSize = () => { const t = lsGet("sitting-text"); return TEXT_SIZES.some(([k]) => k === t) ? t : "m"; };
+function applyTextSize(t = getTextSize()) { document.documentElement.style.fontSize = TEXT_SIZES.find(([k]) => k === t)[2]; }
 function themePicker() {
   const body = $(`<div><h2>Pick a look</h2><div class="picks"></div></div>`);
   const draw = () => { const cur = getTheme(); body.querySelector(".picks").replaceChildren(...THEMES.map(([k, n, d]) => {
@@ -20,7 +24,7 @@ function themePicker() {
 }
 // Screen change: re-render, jump to top, hand focus to the new heading so keyboard and screen-reader users land in the right place.
 const go = (n) => {
-  S.step = n; save(); render(); window.scrollTo(0, 0);
+  S.step = n; save(); render(); navMark(); window.scrollTo(0, 0);
   const h = host.querySelector("h1, h2, .title"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 };
 const enterNext = (el, fn) => el.addEventListener("keydown", (e) => {
@@ -28,7 +32,7 @@ const enterNext = (el, fn) => el.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.matches("input") && n && !n.disabled) { e.preventDefault(); fn(); }
 });
 function render() {
-  applyTheme(); applyColor(); app.replaceChildren();
+  applyTheme(); applyColor(); applyTextSize(); app.replaceChildren();
   app.className = S.step === 7 ? "app room" : S.step === 0 ? "app landing" : "app";
   host = app;
   ({0: welcome, 1: nameStep, 2: colorStep, 3: startStep, 4: makeStep, 5: topicsStep, 6: inviteStep, 7: home}[S.step] || welcome)();

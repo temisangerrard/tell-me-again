@@ -398,7 +398,7 @@ window.ERAS = [
 // and optionally:  for (who is answering, in relation to the asker: any of RELATIONS; omit for anyone)   photo (the picture to have to hand; in the
 // paid book a place to attach it)   page (the book page this answer becomes: story, recipe, timeline, tree, saying, portrait, object)   sensitive.
 window.RELATIONS = [
-  ["grandparent", "Grandparent"], ["parent", "Parent"], ["sibling", "Sibling"], ["partner", "Partner"], ["child", "Child"], ["relative", "Aunt, uncle or cousin"], ["friend", "Friend"], ["other", "Someone else"]
+  ["self", "Me"], ["grandparent", "Grandparent"], ["parent", "Parent"], ["sibling", "Sibling"], ["partner", "Partner"], ["child", "Child"], ["relative", "Aunt, uncle or cousin"], ["friend", "Friend"], ["other", "Someone else"]
 ];
 window.CHAPTER_PAGE = { names: "story", home: "story", food: "recipe", fun: "story", work: "story", love: "story", faith: "story", nation: "timeline", journey: "timeline", wisdom: "saying", us: "story", parent: "story", things: "object" };
 (() => { // ids for the older questions, derived once from the chapter and wording; give a question an explicit id before editing its text

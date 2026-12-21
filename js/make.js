@@ -29,13 +29,22 @@ function renderMake(box) {
 }
 const closeBtn = (close) => { const b = $(`<button class="btn" type="button" style="width:100%;margin-top:16px">Close</button>`); b.onclick = close; return b; };
 /* ---------- A publication made from the family's selected words ---------- */
-function buildMagazine(ids) {
+// photos: { story id: "data:image/...;base64,..." }, read ahead of time by magazinePhotos(), since this builds synchronously.
+const SAFE_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+const magazineReady = (c) => !!c && (!!(c.text && c.text.trim()) || !!c.photo);
+async function magazinePhotos(ids) {
+  const out = {};
+  for (const id of ids) { const c = clips.find((x) => x.id === id); if (c && c.photo) out[id] = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(c.photo); }); }
+  return out;
+}
+function buildMagazine(ids, photos = {}) {
   if (!Array.isArray(ids) || !ids.length) throw new Error("Choose at least one story with a transcript.");
   const selected = ids.map(id => clips.find(c => c.id === id));
-  if (new Set(ids).size !== ids.length || selected.some(c => !c || !c.text || !c.text.trim())) throw new Error("Every selected story needs a transcript.");
+  if (new Set(ids).size !== ids.length || selected.some(c => !c || !((c.text && c.text.trim()) || photos[c.id]))) throw new Error("Every selected story needs a transcript.");
+  const pic = (c) => (SAFE_IMG.test(photos[c.id] || "") ? `<figure><img src="${photos[c.id]}" alt=""></figure>` : "");
   const family = famName(S.name) || "Our family", color = /^#[0-9a-f]{6}$/i.test(S.color) ? S.color : "#e26b3f";
   const paragraphs = text => text.split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'none'; base-uri 'none'; form-action 'none'"><title>${esc(family)} — Family stories</title><style>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><title>${esc(family)} — Family stories</title><style>
   :root { --accent:${color}; --accent-ink:${onAccent(color)}; --paper:#fffdf8; --ink:#29241f; --muted:#71665c; --rule:#ded7cc; --body:Georgia,'Times New Roman',serif; --label:Arial,sans-serif; }
   *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.75 var(--body)}
   .page,article{max-width:780px;margin:auto;padding:64px 44px;overflow-wrap:anywhere} .cover{min-height:960px;display:flex;flex-direction:column;justify-content:space-between;border-top:18px solid var(--accent)}
@@ -45,32 +54,33 @@ function buildMagazine(ids) {
   .saying{font-style:italic;font-size:24px;max-width:30ch}.cover-bottom{border-top:1px solid var(--ink);padding-top:20px;display:flex;justify-content:space-between;gap:20px;font:12px var(--label)}
   .contents{border-top:1px solid var(--rule)}.contents ol{padding:0;list-style:none}.contents li{border-top:1px solid var(--rule);padding:16px 0;display:flex;gap:24px}.contents li span{font:600 13px var(--label);padding-top:7px}
   article{border-top:1px solid var(--rule)}article .recorded{font:12px var(--label);color:var(--muted);margin:28px 0}.story-text{white-space:normal}.story-text p:first-child::first-letter{font-size:2.8em;float:left;line-height:1;margin:4px 8px 0 0}
+  figure{margin:0 0 32px}figure img{display:block;width:100%;height:auto;border-radius:4px;break-inside:avoid}
   .end{font:12px/1.6 var(--label);color:var(--muted);border-top:1px solid var(--rule);padding-top:24px;margin-top:44px}
   @media(max-width:500px){.page,article{padding:36px 24px}.cover{min-height:740px}h2{font-size:30px}}
   @page{size:A4;margin:18mm} @media print{body{background:var(--paper);print-color-adjust:exact;-webkit-print-color-adjust:exact}.page,article{max-width:none;padding:0}.cover{min-height:245mm;border-top:10px solid var(--accent);padding-top:14mm;break-after:page}.contents{border:0;break-after:page}article{border:0;break-before:page}h2{break-after:avoid}p{orphans:3;widows:3}.end{break-inside:avoid}}
   </style></head><body>
   <section class="page cover"><div><span class="label">Family stories · Volume 01</span></div><div><div class="seal" aria-hidden="true">${esc(initial(family))}</div><h1>${esc(family)}</h1>${S.saying ? `<p class="saying">${esc(S.saying)}</p>` : ""}${S.town ? `<p>${esc(S.town)}</p>` : ""}</div><div class="cover-bottom"><span>${selected.length} ${selected.length === 1 ? "story" : "stories"}, in our own words</span><span>Tell Me Again</span></div></section>
   <section class="page contents"><span class="label">In this volume</span><h2>Our stories</h2><ol>${selected.map((c,i) => `<li><span>${String(i+1).padStart(2,"0")}</span><div>${esc(c.q)}</div></li>`).join("")}</ol></section>
-  ${selected.map((c,i) => `<article><span class="label">${esc(family)} · Story ${String(i+1).padStart(2,"0")}</span><h2>${esc(c.q)}</h2><div class="story-text">${paragraphs(c.text)}</div><p class="recorded">Recorded ${esc(new Date(c.at).toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"}))}</p><div class="end">${esc(family)} · Family stories</div></article>`).join("")}
+  ${selected.map((c,i) => `<article><span class="label">${esc(family)} · Story ${String(i+1).padStart(2,"0")}</span><h2>${esc(c.q)}</h2>${pic(c)}<div class="story-text">${paragraphs(c.text || "")}</div><p class="recorded">${hasAudio(c) ? "Recorded" : "Written"} ${esc(new Date(c.at).toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"}))}</p><div class="end">${esc(family)} · Family stories</div></article>`).join("")}
   </body></html>`;
 }
 function magazineSheet() {
-  const available = clips.filter(c => c.text && c.text.trim());
+  const available = clips.filter(magazineReady);
   const body = $(`<div><h2>Make a magazine</h2><div class="mag-stories"></div><label style="display:flex;gap:12px;align-items:flex-start;margin:24px 0"><input id="reviewed" type="checkbox" style="margin-top:5px"><span>I've reviewed these transcripts and have permission to include them.</span></label><button class="cta" type="button" disabled>Preview magazine</button><p class="err" role="status"></p></div>`);
   const selected = new Set();
   const go = body.querySelector(".cta"), reviewed = body.querySelector("#reviewed");
   const sync = () => { go.disabled = !selected.size || !reviewed.checked; };
   available.forEach(c => {
-    const row = $(`<label style="display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:16px 0"><input type="checkbox" style="margin-top:5px"><span>${esc(c.q)}</span></label>`);
+    const row = $(`<label style="display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:16px 0"><input type="checkbox" style="margin-top:5px"><span>${esc(c.q)}${c.photo ? " · with photo" : ""}</span></label>`);
     row.querySelector("input").onchange = e => { if (e.target.checked) selected.add(c.id); else selected.delete(c.id); reviewed.checked = false; sync(); };
     body.querySelector(".mag-stories").append(row);
   });
-  if (!available.length) body.querySelector(".mag-stories").append($(`<p class="para" style="margin-top:16px">No transcripts yet. Turn a recording into text under Sit, then review the words.</p>`));
+  if (!available.length) body.querySelector(".mag-stories").append($(`<p class="para" style="margin-top:16px">Stories with words or a photo go here. Under Sit, turn a recording into text, write a story or add a photo.</p>`));
   reviewed.onchange = sync;
   const close = sheet("Make a family magazine", body); body.append(closeBtn(close));
-  go.onclick = () => {
+  go.onclick = async () => {
     try {
-      const html = buildMagazine([...selected]);
+      const ids = [...selected], html = buildMagazine(ids, await magazinePhotos(ids));
       const preview = $(`<div><h2>Family magazine</h2><iframe title="Family magazine preview" sandbox="" style="width:100%;height:55vh;border:1px solid var(--line);margin:20px 0"></iframe><button class="cta" type="button">Print / Save PDF</button><button class="btn" type="button" style="width:100%;margin-top:12px">Download magazine</button><p class="err" role="status"></p></div>`);
       preview.querySelector("iframe").srcdoc = html;
       const closePreview = sheet("Family magazine", preview); preview.append(closeBtn(closePreview));

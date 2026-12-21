@@ -1,10 +1,10 @@
 "use strict";
 // Room shell: tabs, header, wipe
 async function wipeAll() {
-  stopLive(); await cancelClipEdits(); clips.forEach((c) => URL.revokeObjectURL(c.url)); clips = []; game = null; ayo = null; whot = null;
+  stopLive(); await cancelClipEdits(); clips.forEach(dropUrls); clips = []; game = null; ayo = null; whot = null;
   try { await idbDo("readwrite", (st) => st.clear()); } catch {}
   try { localStorage.removeItem(KEY); localStorage.removeItem("sitting-room"); localStorage.removeItem("sitting-name"); } catch {}
-  S = fresh(); render(); window.scrollTo(0, 0);
+  S = fresh(); tabNow = "sit"; personView = null; render(); window.scrollTo(0, 0);
 }
 let currentRoom = null;
 let activeVoiceRecording = false;
@@ -30,13 +30,15 @@ function home() {
     if (t.getAttribute("aria-selected") === "true") return;
     tabs.forEach((x) => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
     TABS.forEach(([id]) => el.querySelector("#" + id).hidden = id !== t.dataset.t);
-    draw[t.dataset.t](el.querySelector("#" + t.dataset.t)); window.scrollTo(0, 0);
+    tabNow = t.dataset.t;
+    draw[t.dataset.t](el.querySelector("#" + t.dataset.t)); window.scrollTo(0, 0); navMark();
     if (focus) t.focus();
   };
   tabs.forEach((t, i) => {
     t.onclick = () => show(t);
     t.onkeydown = (e) => { const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (j !== undefined) { e.preventDefault(); show(tabs[(j + tabs.length) % tabs.length], true); } };
   });
-  renderSit(el.querySelector("#sit"));
+  const start = tabs.find((t) => t.dataset.t === tabNow);
+  if (start && tabNow !== "sit") show(start); else { tabNow = "sit"; renderSit(el.querySelector("#sit")); }
 }
 
