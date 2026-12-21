@@ -9,13 +9,13 @@ const ago = (ts) => {
 };
 let personView = null; // whose page is open on the Sit tab, if any
 let pinnedQ = null;    // the question "Next up" suggested, asked first in the sitting it starts
-const renderSit = (box, msg) => (sitting ? renderSitting(box, msg) : personView ? renderPerson(box, personView, msg) : renderSitHome(box, msg));
+const renderSit = (box, msg) => { const r = sitting ? renderSitting(box, msg) : personView ? renderPerson(box, personView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
 
 // Begin a sitting with these people (the first is the storyteller), or ask who when none are given.
 async function beginSitting(box, names, question) {
   if (names) applySitting(names); else await chooseSitting();
   if (!sitting) return;
-  pinnedQ = question || null; personView = null; renderSitting(box);
+  pinnedQ = question || null; personView = null; renderSitting(box); navMark();
 }
 
 // ---- what we know about each person, from the recordings that say who spoke
@@ -52,6 +52,7 @@ function renderSitHome(box, msg) {
   box.replaceChildren($(`<div class="sithead"><div><h1 class="title">Sit together</h1><p class="sub">${n ? `${n} of ${SEASON} sittings done${st > 1 ? `, ${st} weeks running` : ""}` : "Season one starts here"}</p></div>${cast("pebble", { size: 92 })}</div>`),
     $(`<div class="season" role="img" aria-label="${Math.min(n, SEASON)} of ${SEASON} sittings done">${[...Array(SEASON)].map((_, i) => `<i class="${i < n ? "on" : ""}" style="--c:${SEAS[i % SEAS.length]}"></i>`).join("")}</div>`));
   if (msg) box.append($(`<p class="hint" role="status" style="margin-top:10px">${esc(msg)}</p>`));
+  if (inAppBrowser()) box.append($(`<p class="err" style="margin-top:10px">${esc(micMessage())}</p>`)); // Instagram, Facebook: say so before they try to record
 
   // Until the first recording exists, show the way: three steps, the current one open.
   if (!clips.length && !(S.lore && Object.keys(S.lore.clips || {}).length)) {
@@ -65,7 +66,7 @@ function renderSitHome(box, msg) {
   }
 
   // Next up: one person, one question.
-  const top = order[0];
+  const top = order.find((x) => x.p.rel !== SELF);
   if (top) {
     const q = questionFor(top.p, top.st), why = top.st.stories ? `Last recorded ${ago(top.st.last)}` : "No stories yet";
     const hue = NEXTCOL[hashStr(top.p.n) % NEXTCOL.length];
@@ -76,6 +77,10 @@ function renderSitHome(box, msg) {
   }
   const go = $(`<button class="btn wide" id="startsit" type="button" style="margin-top:12px">${top ? "Choose who's joining" : "Start a sitting"}</button>`);
   go.onclick = () => beginSitting(box); box.append(go);
+  const me = selfPerson(), mine = me ? personStats(me).stories : 0;
+  const own = $(`<section class="ownst"><h2 class="sec">Your own stories${mine ? ` <span class="cnt">${mine}</span>` : ""}</h2><p class="hint">Talk, write, or add a photo and tell what was happening.</p></section>`);
+  own.append(storyActions(box, () => ensureSelf().n, () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); }));
+  box.append(own);
   const lorebox = loreSection(box, (m) => renderSitHome(box, m || msg)); if (lorebox) box.append(lorebox);
 
   // The family, in the order they need a story.
@@ -117,7 +122,7 @@ function renderPerson(box, name, msg) {
   box.replaceChildren(back, $(`<h1 class="title">${esc(p.n)}</h1>`));
   if (msg) box.append($(`<p class="hint" role="status">${esc(msg)}</p>`));
   box.append($(`<p class="pmeta">${s.stories ? `${s.stories} ${s.stories === 1 ? "story" : "stories"} · last ${ago(s.last)}` : "No stories yet"}</p>`));
-  const go = $(`<button class="cta" type="button" style="margin-top:14px">Sit with ${esc(p.n)}</button>`); go.onclick = () => beginSitting(box, [p.n], questionFor(p, s)); box.append(go);
+  box.append(storyActions(box, p.n, () => beginSitting(box, [p.n], questionFor(p, s))));
   const cov = $(`<section><h2 class="sec">Topics <span class="cnt">${s.covered.size} of ${topics.length}</span></h2><div class="covs"></div></section>`);
   topics.forEach((id) => { const ch = CHAPTERS.find((c) => c.id === id); if (ch) cov.querySelector(".covs").append($(`<span class="cov ${s.covered.has(id) ? "on" : ""}">${esc(ch.label)}</span>`)); });
   box.append(cov);
@@ -132,7 +137,7 @@ function renderPerson(box, name, msg) {
     heard.forEach((x) => { const li = $(`<li><p>${esc(x.heard)}</p><span>${ago(Date.parse(x.d) || 0)}${x.told ? " · you told them" : ""}</span><button class="lnk" type="button">Send again</button></li>`); li.querySelector("button").onclick = async (e) => { const b = e.currentTarget; b.textContent = (await shareHeard(p.n, x.heard)) || "Send again"; }; hh.querySelector("ul").append(li); });
     box.append(hh);
   }
-  const lib = $(`<section><h2 class="sec">Recorded <span class="cnt">${s.stories}</span></h2>${s.stories ? `<ul class="clips"></ul>` : `<p class="hint">Nothing recorded with ${esc(p.n)} yet.</p>`}</section>`);
+  const lib = $(`<section><h2 class="sec">Stories <span class="cnt">${s.stories}</span></h2>${s.stories ? `<ul class="clips"></ul>` : `<p class="hint">${p.rel === SELF ? "Your stories" : `${esc(p.n)}'s stories`} will be here.</p>`}</section>`);
   s.mine.forEach((c) => lib.querySelector(".clips").append(clipRow(c, box)));
   box.append(lib);
   const rm = $(`<button class="btn danger" type="button" style="margin-top:24px">Remove ${esc(p.n)} from the family</button>`);

@@ -37,7 +37,8 @@ function mountRoom(box, code, name, onLeave, opts = {}) {
     })();
     return leaving;
   };
-  const voice = voiceSitting(box.querySelector("#voice2"), send, () => (st && st.me && st.me.name) || name, note);
+  // Calls are off: stories are told in person. The call code stays for later; its controls draw into a node that isn't on the page.
+  const voice = voiceSitting(CALLS ? box.querySelector("#voice2") : document.createElement("div"), send, () => (st && st.me && st.me.name) || name, note);
   box.querySelector("#lv").onclick = () => leave();
 
   function connect() {

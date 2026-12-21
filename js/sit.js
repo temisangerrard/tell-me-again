@@ -55,13 +55,17 @@ function wrapUp(after) {
 // 3-2-1, then a full-screen run screen: the family colour, a huge timer, one big stop button. Resolves with the overlay or null if cancelled.
 // One recording: the audio, then its words (or the way to get them), then Save and Delete.
 function clipRow(c, box) {
-  const li = $(`<li><div class="cq">${esc(c.q)}</div><audio controls preload="metadata" src="${c.url}"></audio>${c._unsaved ? `<p class="err save-warning">Not saved to this device. Save the audio or download a backup before leaving.</p>` : ""}<div class="tx"></div>
-    <div class="cm"><span>${new Date(c.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${fmtDur(c.dur || 0)}</span><a href="${c.url}" download="tell-me-again-${new Date(c.at).toISOString().slice(0, 10)}.webm">Save audio</a><button class="lnk" type="button">Delete</button></div></li>`);
+  const voiced = hasAudio(c);
+  const li = $(`<li><div class="cq">${esc(c.q)}</div>${c.who ? `<div class="cwho">${esc(c.who)}</div>` : ""}<div class="cph"></div>${voiced ? `<audio controls preload="metadata" src="${c.url}"></audio>` : ""}${c._unsaved ? `<p class="err save-warning">Not saved to this device. Save the audio or download a backup before leaving.</p>` : ""}<div class="tx"></div>
+    <div class="cm"><span>${new Date(c.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}${voiced ? ` · ${fmtDur(c.dur || 0)}` : " · Written"}</span>${voiced ? `<a href="${c.url}" download="tell-me-again-${new Date(c.at).toISOString().slice(0, 10)}.webm">Save audio</a>` : ""}<button class="lnk shr" type="button">Share</button><button class="lnk del" type="button">Delete</button></div><p class="hint shm" role="status"></p></li>`);
+  const ph = li.querySelector(".cph"), paintPhoto = () => ph.replaceChildren(photoControls(c, paintPhoto)); paintPhoto();
+  li.querySelector(".shr").onclick = async () => { li.querySelector(".shm").textContent = await shareStory(c); };
   const tx = li.querySelector(".tx"); let saveT;
+  if (!voiced) c._typing = true; // a written story: its words are the story
   const paint = () => {
     tx.replaceChildren();
     if (!c._unsaved) li.querySelector(".save-warning")?.remove();
-    li.querySelector(".lnk").disabled = txBusy.has(c.id);
+    li.querySelector(".del").disabled = txBusy.has(c.id);
     if (txBusy.has(c.id)) { tx.append($(`<p class="txs" role="status">Turning it into text. A short answer takes under half a minute; a long one can take a couple of minutes.</p>`)); tx.setAttribute("aria-busy", "true"); return; }
     tx.removeAttribute("aria-busy");
     if (c.text === undefined) {
@@ -72,7 +76,7 @@ function clipRow(c, box) {
       const t = $(`<button class="btn" type="button">Type it myself</button>`); t.onclick = () => { c._typing = true; paint(); tx.querySelector("textarea").focus(); };
       tx.append(b, t);
     } else {
-      const ta = $(`<textarea class="txt" rows="3" aria-label="What they said. You can edit it."></textarea>`); ta.value = c.text; ta.placeholder = "Type what they said";
+      const ta = $(`<textarea class="txt" rows="3" aria-label="What they said. You can edit it."></textarea>`); ta.value = c.text; ta.placeholder = voiced ? "Type what they said" : "Write the story";
       const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
       ta.oninput = () => { c.text = ta.value; c.tx = c._typing ? "typed" : c.tx === "ai" ? "edited" : c.tx; fit(); note.textContent = c.tx === "edited" ? "Edited by you." : "Written by you."; clearTimeout(saveT);
         const persist = () => { clearTimeout(saveT); pendingClipEdits.delete(c.id); return saveClip(c); };
@@ -89,19 +93,20 @@ function clipRow(c, box) {
     try { await transcribeClip(c); txBusy.delete(c.id); paint(); }
     catch (e) { txBusy.delete(c.id); paint(); const m = $(`<p class="txs err">${esc(e.message)}</p>`); tx.prepend(m); }
   };
-  li.querySelector(".lnk").onclick = async () => {
+  li.querySelector(".del").onclick = async () => {
     if (txBusy.has(c.id)) return;
-    if (!confirm("Delete this recording" + (c.text ? " and its words" : "") + "? This can't be undone.")) return;
+    if (!confirm("Delete this story" + (voiced ? " and its recording" : "") + "? This can't be undone.")) return;
     if (pendingClipEdits.has(c.id)) pendingClipEdits.get(c.id).cancel();
     await Promise.allSettled([...clipWrites]);
     try { await idbDo("readwrite", (st) => st.delete(c.id)); } catch { tx.append($(`<p class="err">The recording couldn't be deleted.</p>`)); return; }
-    URL.revokeObjectURL(c.url); clips = clips.filter((x) => x.id !== c.id); renderSit(box, "Recording deleted.");
+    dropUrls(c); clips = clips.filter((x) => x.id !== c.id); renderSit(box, "Story deleted.");
   };
   paint(); li._run = run; return li;
 }
 
 function renderSitting(box, msg) {
   const n = S.sittings.length, st = streak(), f = famName(S.name);
+  const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = solo ? "Start talking" : "Start the interview";
   const back = $(`<button class="btn gback" type="button">‹ Family</button>`);
   back.onclick = () => { if (live || (activeCall && activeCall.mode() !== "idle")) return; sitting = null; pinnedQ = null; renderSit(box); };
   back.hidden = !!(activeCall && activeCall.mode() !== "idle"); // hang up first
@@ -123,22 +128,23 @@ function renderSitting(box, msg) {
     ${q && q.photo ? `<p class="photoidea"><b>Photo to have to hand:</b> ${esc(q.photo)}</p>` : ""}
     ${q && q.sensitive ? `<p class="warn">This one can bring up hard memories. Check they're happy to go there, and let them skip it.</p>` : ""}
     ${q ? `<p class="hint" id="fuh">If they go quiet</p><div class="fus" role="group" aria-labelledby="fuh"></div>` : ""}
-    <button class="cta" id="rec" type="button">Start the interview</button>
+    <button class="cta" id="rec" type="button">${START}</button>
     <p class="rs" id="rs" role="status"></p>
-    <button class="btn skip" id="skip" type="button"${q ? "" : " disabled"}>Skip this question</button></div>`);
+    <div class="row2"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${q ? "" : " disabled"}>Skip this question</button></div></div>`);
   fu.forEach((t) => { const c = $(`<button class="fu" type="button" aria-pressed="false">${esc(t)}</button>`); c.onclick = () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); w.querySelector(".fus").append(c); });
   w.querySelector("#skip").onclick = () => { if (q) { S.asked.push(q.q); save(); renderSitting(box); } };
+  w.querySelector("#wr").onclick = async () => { if (live) return; const c = await writeStory({ who: S.seats[1] || "Storyteller", q: q ? q.q : "" }); if (!c || !box.isConnected) return; if (q) S.asked.push(q.q); save(); renderSitting(box, "Story saved on this device."); };
   table.append(w); box.append(table);
 
   const rec = w.querySelector("#rec"), rs = w.querySelector("#rs"), skip = w.querySelector("#skip"), role = seatEls[1].querySelector(".role");
   rs.textContent = msg || "";
   // The ring means "someone is speaking", so it follows the recording.
-  const setLive = (on) => { seatEls[1].classList.toggle("speaking", on); role.textContent = on ? "Speaking" : ROLES[1]; rec.textContent = on ? "Stop" : "Start the interview"; skip.disabled = on || !q; };
+  const setLive = (on) => { seatEls[1].classList.toggle("speaking", on); role.textContent = on ? "Speaking" : ROLES[1]; rec.textContent = on ? "Stop" : START; skip.disabled = on || !q; };
   if (live) { setLive(true); rs.textContent = "Recording…"; }
   // While a call is live, Record goes through the call (both voices) and the current question is pushed to the other phone.
   onClipSaved = () => { if (box.isConnected && !box.hidden) renderSit(box); };
   onCallSkip = () => { if (!skip.disabled) skip.click(); };
-  onCallChange = () => { if (!rec.isConnected) return; back.hidden = !!(activeCall && activeCall.mode() !== "idle"); const c = activeCall && activeCall.live(); if (c) { activeCall.setQuestion(q ? q.q : null); const on = activeCall.recording(); rec.textContent = on ? "Finish and save" : "Start the interview"; skip.disabled = on || !q; } };
+  onCallChange = () => { if (!rec.isConnected) return; back.hidden = !!(activeCall && activeCall.mode() !== "idle"); const c = activeCall && activeCall.live(); if (c) { activeCall.setQuestion(q ? q.q : null); const on = activeCall.recording(); rec.textContent = on ? "Finish and save" : START; skip.disabled = on || !q; } };
   if (activeCall && activeCall.live()) { activeCall.setQuestion(q ? q.q : null); onCallChange(); }
   rec.onclick = async () => {
     if (live) { live.mr.stop(); return; }
@@ -147,7 +153,7 @@ function renderSitting(box, msg) {
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") { rs.textContent = "This browser can't record yet. Try the latest Chrome or Safari."; return; }
     if (restoring) return;
     rec.disabled = true;
-    const permitted = await recordingPermission("Ask everyone present first. Their voices will be saved on this device.");
+    const permitted = await recordingPermission(solo ? "Your voice will be saved on this device." : "Ask everyone present first. Their voices will be saved on this device.");
     if (!permitted || !box.isConnected || box.hidden || restoring) { rec.disabled = false; return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }

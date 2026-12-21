@@ -2,7 +2,7 @@
 // Landing, sign in, onboarding steps, people list
 /* ---------- onboarding ---------- */
 const FAQ = `<div class="faq">
-      <details><summary>How does my family join?</summary><p>Share a link. They tap it and type their name.</p></details>
+      <details><summary>Who needs the app?</summary><p>Just the person holding the phone. Press record and talk, or hand it across the table.</p></details>
       <details><summary>Where do the recordings go?</summary><p>They stay on your phone. Download a copy any time. When you ask for text, the recording goes to our speech service and the words come back.</p></details>
       <details><summary>What languages work?</summary><p>Record in any language. Text comes in English, French, Portuguese, Arabic, Yoruba, Hausa and Swahili.</p></details>
       <details><summary>What can we make?</summary><p>A family magazine of their stories, to print or save as a PDF, plus every recording and transcript to download.</p></details>
@@ -15,7 +15,7 @@ function welcome() {
         <h1>Keep the stories only <mark>your family</mark> can tell.</h1>
         <p class="sub">Ask your parents one good question at a time. Their answers become a book the whole family keeps.</p>
         <div class="row"><button class="cta" id="go" type="button">Start your family</button><a class="textlink" href="#product-example">See an example ↓</a></div>
-        <p class="fine">Free to start. Your family can join by link.</p>
+        <p class="fine">Free to start.</p>
       </div>
       <section class="example" id="product-example" aria-label="Explore a product example">
         <div class="example-nav" role="group" aria-label="Steps in a family story">

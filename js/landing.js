@@ -35,15 +35,11 @@ function landingBody(faqHTML) {
         <div class="bookfacts" data-reveal><div><b>Their words</b><span>Quotes come straight from the recording, checked and fixed by you.</span></div><div><b>Their voices</b><span>Every story keeps its recording, so you can hear it again.</span></div><div><b>Your pick</b><span>Choose which stories go in. Print it or save it as a PDF.</span></div></div></div>
     </section>
 
-    <section class="blk sky far" aria-labelledby="h-far">
-      <div class="in"><div class="copy" data-reveal><span class="kick">02 Far away</span><h2 id="h-far">Far away? Pull up a chair anyway.</h2>
-        <p>Send a link. They tap it and you're talking, with the question on both screens. Your phone records the answer.</p>
-        <ol class="steps"><li>Pick who's joining</li><li>Send each of them a link</li><li>Start the call and ask</li></ol></div>
-        <div class="scene calls" data-reveal>
-          <div class="phone">${cast("aunty", { size: 240 })}</div>
-          <svg class="link" viewBox="0 0 120 60" aria-hidden="true"><path d="M4 30 C40 4 80 56 116 30" fill="none" stroke="#1d1d1f" stroke-width="3" stroke-dasharray="6 7" stroke-linecap="round"/><circle class="pulse" r="5" fill="#1d1d1f"><animateMotion dur="2.4s" repeatCount="indefinite" path="M4 30 C40 4 80 56 116 30"/></circle></svg>
-          <div class="phone">${cast("dad", { size: 240 })}</div>
-        </div></div>
+    <section class="blk sky own" aria-labelledby="h-own">
+      <div class="in"><div class="copy" data-reveal><span class="kick">02 Your own stories</span><h2 id="h-own">Tell it in your own words.</h2>
+        <p>Pick a question and talk. Add the photo that goes with it. Every story is saved in your voice and your words.</p>
+        <ol class="steps"><li>Talk, or type it</li><li>Add a photo</li><li>Share it with the family</li></ol></div>
+        <div class="scene" data-reveal>${cast("gran", { size: 260 })}</div></div>
     </section>
 
     <section class="blk leaf family" aria-labelledby="h-fam">
@@ -61,7 +57,7 @@ function landingBody(faqHTML) {
     </section>
 
     <section class="how2" aria-label="How Tell Me Again works"><div class="in"><h2 data-reveal>How it works</h2>
-      <ol class="hw"><li data-reveal><span>01</span><b>Bring someone you love.</b><p>Sit side by side, or send a link for a voice call.</p></li><li data-reveal><span>02</span><b>Follow a good question.</b><p>Choose topics. Use the follow-ups to find the story behind the first answer.</p></li><li data-reveal><span>03</span><b>Keep their own words.</b><p>Save the recording. Turn it into text if you choose, then check and fix the names and places.</p></li><li data-reveal><span>04</span><b>Make the book.</b><p>Pick the stories that go in. Print it or save it as a PDF.</p></li></ol></div></section>
+      <ol class="hw"><li data-reveal><span>01</span><b>Sit with someone you love.</b><p>Or sit on your own and tell your story.</p></li><li data-reveal><span>02</span><b>Follow a good question.</b><p>Choose topics. Use the follow-ups to find the story behind the first answer.</p></li><li data-reveal><span>03</span><b>Keep their own words.</b><p>Save the recording. Turn it into text if you choose, then check and fix the names and places.</p></li><li data-reveal><span>04</span><b>Make the book.</b><p>Pick the stories that go in. Print it or save it as a PDF.</p></li></ol></div></section>
 
     <section aria-label="Common questions" class="faqwrap">${faqHTML}</section>
 

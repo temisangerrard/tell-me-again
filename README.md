@@ -88,6 +88,7 @@ Roughly in priority order.
 
 **Voice sitting**
 - [ ] Switch on the call relay. The code is done (`/api/ice` in `src/worker.js`, `getIce` in `js/call.js`) and falls back to STUN. To enable: in the Cloudflare dashboard create a Realtime TURN key (Realtime > TURN), then run `npx wrangler secret put TURN_KEY_API_TOKEN` (`TURN_KEY_ID` is already in `wrangler.jsonc`). `/api/ice` then answers `relay: true`.
+- Calls are switched off (`CALLS` in `js/call.js`): stories are told in person, written, or added with a photo. See `docs/qa-2026-12-21.md`.
 - [ ] Group calls (currently one to one). The call is a floating widget (`callDock`, `voiceSitting`) that persists across tabs; the host steers questions from Sit.
 - [x] Save captured audio on hangup, peer-channel closure, call failure or a sustained disconnection; show recording state on both phones.
 - [ ] Reconnect handling and keeping the call alive when the phone locks (requires real-device testing).

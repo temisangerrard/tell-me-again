@@ -57,7 +57,7 @@ function renderFamily(box) {
   const recs = sec("Recordings");
   recs.append($(`<ul class="facts"><li><span>On this device</span><b>${clips.length} · ${fmtDur(clipTotal())}</b></li></ul>`));
   if (clips.length) { const d = $(`<button class="btn" type="button" style="margin-top:12px">Delete all recordings</button>`);
-    d.onclick = async () => { if (txBusy.size) return; if (!confirm(`Delete all ${clips.length} recordings from this device? This can't be undone.`)) return; await cancelClipEdits(); clips.forEach((c) => URL.revokeObjectURL(c.url)); clips = []; try { await idbDo("readwrite", (x) => x.clear()); } catch {} renderFamily(box); };
+    d.onclick = async () => { if (txBusy.size) return; if (!confirm(`Delete all ${clips.length} ${clips.length === 1 ? "story" : "stories"} from this device? This can't be undone.`)) return; await cancelClipEdits(); clips.forEach(dropUrls); clips = []; try { await idbDo("readwrite", (x) => x.clear()); } catch {} renderFamily(box); };
     recs.append(d); }
 
   const trs = sec("Turning recordings into text", true);
@@ -78,6 +78,7 @@ function renderFamily(box) {
 
   const look = sec("Look");
   chipGroup(look, "Theme", THEMES.map(([k, n]) => [k, n]), (id) => getTheme() === id, (id) => { lsSet("sitting-theme", id); applyTheme(id); look.querySelectorAll(".chip").forEach((c, i) => c.setAttribute("aria-pressed", THEMES[i][0] === id)); });
+  chipGroup(look, "Text size", TEXT_SIZES.map(([k, n]) => [k, n]), (id) => getTextSize() === id, (id) => { lsSet("sitting-text", id); applyTextSize(id); look.querySelectorAll('[aria-label="Text size"] .chip').forEach((c, i) => c.setAttribute("aria-pressed", TEXT_SIZES[i][0] === id)); });
   const snd = sec("Sound"); // game sounds and the buzz on your turn
   chipGroup(snd, "Game sounds", [["on", "On"], ["off", "Off"]], (id) => (soundOn() ? "on" : "off") === id, (id) => { setSound(id === "on"); snd.querySelectorAll(".chip").forEach((c, i) => c.setAttribute("aria-pressed", ["on", "off"][i] === id)); if (id === "on") feel.yourTurn(); });
 
@@ -114,7 +115,7 @@ function backupNudge(box) {
   let snoozed = 0; try { snoozed = Number(localStorage.getItem("sitting-nudge-snooze")) || 0; } catch {}
   const now = Date.now();
   if (!clips.length || now - last < BACKUP_NUDGE_DAYS * 864e5 || now < snoozed) return null;
-  const el = $(`<div class="acctbar nudge"><span>${last ? "It's been a while since your last backup." : "Your stories live only on this phone."} Save a copy so they can't be lost.</span><button class="btn" type="button">Back up</button></div>`);
+  const el = $(`<div class="acctbar nudge"><span>${last ? "It's been a while since your last backup." : "Your stories are on this phone."} Save a copy to keep them safe.</span><button class="btn" type="button">Back up</button></div>`);
   el.querySelector("button").onclick = () => { const sec = [...box.querySelectorAll("button.btn")].find((x) => x.textContent === "Download full backup"); const acc = sec && sec.closest("details"); if (acc) acc.open = true; (sec || el).scrollIntoView({ behavior: "smooth", block: "center" }); };
   const later = $(`<button class="btn" type="button" aria-label="Remind me in a week">Later</button>`);
   later.onclick = () => { try { localStorage.setItem("sitting-nudge-snooze", String(now + 7 * 864e5)); } catch {} el.remove(); };

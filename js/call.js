@@ -1,6 +1,7 @@
 "use strict";
 // Voice call widget
 // Phone in-app browsers (X, Instagram, Facebook and the like) can't use the microphone at all; the page has to be opened in Safari or Chrome.
+const CALLS = false; // voice calls between phones, switched off (see docs/qa-2026-12-21.md); recording is in person
 function inAppBrowser(ua = navigator.userAgent) {
   if (/(FBAN|FBAV|FB_IAB|Instagram|Twitter|Snapchat|TikTok|MicroMessenger|LinkedInApp|Line\/|GSA\/)/i.test(ua)) return true;
   if (/; wv\)/.test(ua)) return true; // Android WebView
