@@ -45,11 +45,7 @@ function renderFamily(box) {
   const sw = $(`<div class="field"><span class="lbl">Family colour</span><div class="swatches" role="group" aria-label="Family colour"></div></div>`); fam.append(sw);
   COLORS.forEach(([v, l]) => { const b = $(`<button class="sw" type="button" aria-label="${l}" title="${l}" style="background:${v}"></button>`); b.setAttribute("aria-pressed", S.color === v);
     b.onclick = () => { S.color = v; sw.querySelectorAll(".sw").forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); applyColor(); save(); paintHead(); }; sw.querySelector(".swatches").append(b); });
-  const hc = $(`<div class="field"><span class="lbl">Heritage</span><div class="chips"></div></div>`);
-  const own = $(`<label class="field"><span class="lbl">Not listed? Add your own</span><input class="inp sm" type="text" maxlength="40" autocomplete="off" placeholder="Type it and press Enter"></label>`);
-  fam.append(hc, own); heritageUI(hc.querySelector(".chips"), own.querySelector("input"));
   chipGroup(fam, "Topics to ask about", CHAPTERS.map((c) => [c.id, c.label]), (id) => S.chapters.includes(id), (id) => { S.chapters = S.chapters.includes(id) ? S.chapters.filter((x) => x !== id) : [...S.chapters, id]; }, 1);
-  chipGroup(fam, "What you're making", MAKES.map(([id, t]) => [id, t]), (id) => S.makes.includes(id), (id) => { S.makes = S.makes.includes(id) ? S.makes.filter((x) => x !== id) : [...S.makes, id]; });
 
   peopleEditor(sec("People"), { born: true });
 
@@ -70,7 +66,7 @@ function renderFamily(box) {
   lang.querySelector("select").onchange = (e) => { S.lang = e.target.value; save(); };
   const hint = $(`<label class="field"><span class="lbl">Names and places they might mention</span><input class="inp sm" id="hints" type="text" maxlength="120" autocomplete="off" value="${esc(S.hints || "")}" placeholder="e.g. Ogbomoso, Aunty Folake, Chidi"></label>`);
   hint.querySelector("input").oninput = (e) => { S.hints = e.target.value; save(); };
-  trs.append(lang, hint, $(`<p class="para">Igbo and Nigerian Pidgin aren't supported yet.</p>`));
+  trs.append(lang, hint);
   const at = $(`<div class="rule"><div class="t"><b>Turn each recording into text automatically</b><span>Sends the audio for transcription as soon as it's saved.</span></div><button class="tg" type="button" role="switch" aria-label="Turn each recording into text automatically" aria-checked="${S.autoTx && S.consent.transcribe}"></button></div>`);
   at.querySelector(".tg").onclick = async (e) => { const sw = e.currentTarget; if (!S.autoTx || !S.consent.transcribe) { if (!S.consent.transcribe && !(await askTxConsent())) return; S.autoTx = true; } else S.autoTx = false; save(); sw.setAttribute("aria-checked", S.autoTx); };
   trs.append(at);

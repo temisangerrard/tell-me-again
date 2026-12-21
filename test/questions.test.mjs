@@ -45,3 +45,12 @@ test("questions written for one relationship are not offered to another", () => 
   assert.ok(gp.includes("par-grand") && !sib.includes("par-grand"), "grandparent question is for grandparents");
   assert.equal(w.questionsFor("").length, Q.length, "an unknown relationship sees everything");
 });
+
+test("when we don't know who someone is to you, we only suggest questions that suit anyone", () => {
+  for (const rel of [undefined, "", "other"]) {
+    const s = w.suggestFor(rel);
+    assert.ok(s.length >= 30, "still plenty to ask");
+    assert.ok(s.every((q) => !q.for), `no relationship-specific question for ${JSON.stringify(rel)}`);
+  }
+  assert.ok(w.suggestFor("sibling").some((q) => q.id === "us-room"), "a known sibling still gets sibling questions");
+});

@@ -16,7 +16,7 @@ function renderMake(box) {
   const makeMagazine = $(`<button class="cta" type="button" style="margin-top:24px">Make a magazine</button>`);
   makeMagazine.onclick = magazineSheet; box.append(makeMagazine);
   const list = $(`<ul class="works"></ul>`);
-  MAKES.forEach(([id, label]) => {
+  MAKES.filter(([id]) => READY_MAKES.includes(id)).forEach(([id, label]) => {
     const k = kinds[id], mine = S.makes.includes(id);
     const li = $(`<li class="work">${k.thumb}<div><h3>${label}${mine ? `<span class="chosen">Chosen</span>` : ""}</h3><button class="btn" type="button">Preview</button></div></li>`);
     li.querySelector("button").onclick = () => ({ magazine: previewMag, storybook: previewBook, short: previewShort })[id]();

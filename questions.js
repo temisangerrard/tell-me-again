@@ -407,3 +407,5 @@ window.CHAPTER_PAGE = { names: "story", home: "story", food: "recipe", fun: "sto
 })();
 // The questions that suit this person: anyone-questions plus those written for their relationship to you.
 window.questionsFor = (rel) => QUESTIONS.filter((q) => !q.for || !rel || rel === "other" || q.for.includes(rel));
+// What the app suggests on its own. With no known relationship, only anyone-questions: a grandmother must not be asked about sharing a room "with me".
+window.suggestFor = (rel) => QUESTIONS.filter((q) => !q.for || (rel && rel !== "other" && q.for.includes(rel)));

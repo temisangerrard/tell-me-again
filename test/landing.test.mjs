@@ -6,20 +6,22 @@ import { app } from "./app.mjs";
 // Always closes the page, even when an assertion fails, so a failing test can't leave timers running and hang the run.
 async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w, a.w.document, a); } finally { await a.close(); } }
 
-test("the landing tells the story in colour blocks, with all three games and the cast", () => withApp((w, d, a) => {
+test("the landing tells the story in colour blocks, leads with the book, and promises nothing the app can't make", () => withApp((w, d, a) => {
   assert.equal(a.error, undefined);
   const blocks = [...d.querySelectorAll(".lp > section, .lp > .marquee")].map((s) => s.className.replace("blk ", "").split(" ")[0]);
-  for (const c of ["coral", "honey", "teal", "violet", "sky", "leaf", "ink"]) assert.ok(blocks.includes(c), `a ${c} block`);
+  for (const c of ["coral", "honey", "sky", "leaf", "ink"]) assert.ok(blocks.includes(c), `a ${c} block`);
   assert.ok(d.querySelector(".marquee .track"), "a band of questions");
-  assert.ok(d.querySelectorAll(".ch3d").length >= 12, "a cast of characters");
-  assert.ok(d.querySelector('.ch3d img[alt="Pebble, the bot"]'), "Pebble the bot is in it");
-  assert.equal(d.querySelectorAll(".gcard").length, 3, "a card for each game");
-  assert.deepEqual([...d.querySelectorAll(".gcard h3")].map((h) => h.textContent), ["Ludo", "Ayo", "Whot"]);
+  assert.ok(d.querySelectorAll(".ch3d").length >= 10, "a cast of characters");
+  assert.ok(d.querySelector("#sample-book"), "the sample book");
+  assert.equal(d.querySelectorAll(".gcard").length, 0, "games are a line in the Family block, not a section");
+  assert.match(d.querySelector(".family").textContent, /Ludo, Ayo or Whot/);
+  assert.doesNotMatch(d.querySelector(".welcome").textContent, /Storybook|short film|Preview|in development/i);
   for (const id of ["go", "go2", "si", "th", "pvl", "restore-welcome"]) assert.ok(d.getElementById(id), `#${id} is there`);
   assert.ok(d.querySelectorAll(".faq details").length >= 4, "the questions are still answered");
 }));
 
 test("the three demos start, and play real games (Ayo and Whot are the engines)", () => withApp(async (w, d) => {
+  for (const [id, fn] of [["demo-ludo", "ludoDemo"], ["demo-ayo", "ayoDemo"], ["demo-whot", "whotDemo"]]) { const b = d.createElement("div"); b.id = id; d.body.append(b); w[fn](b); }
   assert.equal(d.querySelectorAll("#demo-ludo .tok").length, 4, "four Ludo tokens");
   assert.equal(d.querySelectorAll("#demo-ayo .pit").length, 12, "twelve Ayo pits");
   assert.equal(d.querySelectorAll("#demo-whot .hand .wc").length, 6, "a six-card Whot hand");
@@ -50,5 +52,5 @@ test("the 3D cast: every character has a looping animation and a still for reduc
   const pics = [...d.querySelectorAll(".ch3d")], img = (p) => p.querySelector("img");
   assert.ok(pics.every((p) => img(p).alt.length > 2 && img(p).getAttribute("width") && img(p).getAttribute("loading") === "lazy"), "named, sized and lazy-loaded");
   assert.ok(pics.every((p) => /-still\.webp$/.test(p.querySelector("source").getAttribute("srcset")) && p.querySelector("source").getAttribute("media").includes("reduced-motion")), "reduced motion gets the still");
-  assert.deepEqual([...new Set(pics.map((p) => img(p).alt))].sort(), ["A child", "Aunty", "Dad", "Grandma", "Mum", "Pebble, the bot"]);
+  assert.deepEqual([...new Set(pics.map((p) => img(p).alt))].sort(), ["A child", "Aunty", "Dad", "Grandma", "Mum"]);
 }));

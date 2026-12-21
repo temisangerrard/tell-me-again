@@ -80,6 +80,8 @@ const ICON = {
   family: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="11" r="2.1"/><circle cx="12" cy="6.2" r="2.8"/><circle cx="18.5" cy="11" r="2.1"/><path d="M7.4 10 q1.6-1.4 2.8-2.1M13.8 8 q1.8.6 2.8 1.9"/><path d="M4 19.2c3.6-3.2 12.4-3.2 16 0"/></svg>`,
   make: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.6"/><path d="M9.2 3v18"/><path d="M12.6 8h3.2M12.6 11.5h3.2"/></svg>`
 };
+// Every kind ever offered stays listed so older backups still restore; READY_MAKES is what the app shows today.
+const READY_MAKES = ["magazine"];
 const MAKES = [
   ["magazine", "Magazine", "", ICON.mag],
   ["storybook", "Storybook", "", ICON.book],
