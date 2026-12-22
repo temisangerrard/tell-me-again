@@ -3,7 +3,7 @@
 // next recorder on the same stream before the old one is closed, so nothing between questions is lost. Used by the in-person
 // interview and by calls. Answers shorter than IV_MIN seconds count as a skip and are not kept.
 let IV_MIN = 3;
-function segmentRecorder(stream, { who, method = "in-person", onSaved, onError } = {}) {
+function segmentRecorder(stream, { who, method = "in-person", onSaved, onError, sid } = {}) {
   let cur = null, pausedAt = 0, keptAll = true; const saves = [], made = [];
   const begin = (question) => {
     const mine = [], rec = new MediaRecorder(stream); rec._chunks = mine; rec._q = question; rec._t0 = Date.now(); rec._acc = 0;
@@ -16,7 +16,7 @@ function segmentRecorder(stream, { who, method = "in-person", onSaved, onError }
     const dur = Math.round(((rec._end || Date.now()) - rec._t0 - rec._acc) / 1000);
     if (dur < IV_MIN || !rec._chunks.length) return;
     const blob = new Blob(rec._chunks, { type: rec.mimeType });
-    const clip = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2, 6)), q: rec._q || "Free story", who: typeof who === "function" ? who() : who, at: rec._t0, dur, blob, recordingConsent: { method, at: rec._t0 } };
+    const clip = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2, 6)), q: rec._q || "Free story", who: typeof who === "function" ? who() : who, at: rec._t0, dur, blob, recordingConsent: { method, at: rec._t0 }, ...(sid ? { sid } : {}) };
     let kept = true; if (!DEV.has("data")) { try { await idbDo("readwrite", (st) => st.put(clip)); } catch { kept = false; } }
     if (!kept) keptAll = false;
     clips.unshift({ ...clip, url: URL.createObjectURL(blob), _unsaved: !kept }); S.told++; save(); made.push(clip.id);

@@ -114,7 +114,7 @@ test("a person's page shows their topics covered, their recordings, and goes bac
   w.eval("renderSit(__box)");
   box.querySelectorAll(".sitopen")[0].click();
   assert.equal(box.querySelector("h1").textContent, "Grandma Ese");
-  assert.equal(box.querySelectorAll(".clips > li").length, 1, "only her recordings");
+  assert.equal(box.querySelectorAll(".stlist > .stcard").length, 1, "only her interview");
   assert.equal(box.querySelectorAll(".cov.on").length, 1, "one topic covered");
   assert.match(box.querySelector(".cnt").textContent, /1 of 2/);
   const label = w.eval(`CHAPTERS.find((c) => c.id === ${JSON.stringify(ch)}).label`);

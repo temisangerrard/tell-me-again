@@ -157,3 +157,24 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .ivnext.pulse { animation:ivpulse .35s ease-out; } @keyframes ivpulse { 0% { transform:scale(.96); } 100% { transform:none; } }
 .ivrow { display:flex; gap:10px; } .ivrow button { flex:1; min-height:52px; border:2px solid #1d1d1f40; border-radius:999px; background:transparent; color:inherit; font:600 1rem var(--sans); cursor:pointer; }
 @media (prefers-reduced-motion: reduce) { .ivstate::before, .ivnext.pulse { animation:none; } }
+/* stories */
+.stlist { list-style:none; padding:0; margin:8px 0 0; display:grid; gap:10px; }
+.stlist > li.stcard button { display:flex; gap:14px; align-items:center; width:100%; text-align:left; padding:12px; border:0; border-radius:18px; background:var(--surface2); cursor:pointer; font:inherit; color:inherit; }
+.stcard img, .stcard .stinit { width:64px; height:64px; border-radius:12px; object-fit:cover; flex:none; }
+.stcard .stinit { display:grid; place-items:center; background:var(--tint); font:800 1.6rem var(--display); }
+.stmeta { display:grid; gap:4px; min-width:0; } .stmeta b { font-size:1.08rem; line-height:1.25; } .stmeta em { font-style:normal; color:var(--muted); font-size:.9rem; }
+.stlist > li:not(.stcard) { padding:12px 0; border-top:1px solid var(--line); }
+.stkick { color:var(--muted); margin:16px 0 4px; font-size:.95rem; }
+.sttitle { width:100%; border:0; resize:none; overflow:hidden; background:transparent; font:800 clamp(1.9rem,7vw,2.6rem)/1.05 var(--display); color:var(--text); padding:4px 0; }
+.sttext { width:100%; border:0; background:transparent; resize:none; font:1.15rem/1.65 Georgia,'Times New Roman',serif; color:var(--text); padding:8px 0; overflow:hidden; }
+.sttitle:focus, .sttext:focus { outline:2px solid var(--line); outline-offset:4px; border-radius:8px; }
+.stphoto { margin:16px 0; }
+.stacts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.stempty h2 { font:800 1.7rem/1.1 var(--display); margin:12px 0 6px; }
+.stbody > .cta { margin-top:16px; }
+.ivlog { margin-top:24px; }
+.writing { padding:48px 0; text-align:center; }
+.writing h2 { font:800 1.6rem/1.15 var(--display); margin:20px 0 8px; } .writing .step { color:var(--muted); }
+.writing .pen { width:56px; height:56px; margin:auto; border-radius:50%; border:5px solid var(--surface2); border-top-color:var(--accent); animation:spin 1s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .writing .pen { animation:none; } }

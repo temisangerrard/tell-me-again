@@ -25,7 +25,8 @@ function runInterview(stream, who, firstQ) {
     };
     const clock = setInterval(() => { if (paused) return; const s = Math.floor((Date.now() - t0 - pausedTotal) / 1000); $q(".ivtime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 250);
 
-    const rec = segmentRecorder(stream, { who, method: "in-person", onError: () => { if (!ended) finish(); } });
+    const sid = "iv-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2, 8)); // one interview, one story
+    const rec = segmentRecorder(stream, { who, method: "in-person", sid, onError: () => { if (!ended) finish(); } });
     const cut = () => { // close this answer and open the next on the same microphone
       if (curQ) S.asked.push(curQ.q);
       curQ = nextQuestion(); if (paused) { paused = false; pausedTotal += Date.now() - pausedSince; $q(".ivpause").textContent = "Pause"; $q(".ivstate").textContent = "Recording"; ov.classList.remove("paused"); }

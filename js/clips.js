@@ -13,9 +13,11 @@ const idbDo = async (mode, fn) => {
     try { rq = fn(tx.objectStore("clips")); } catch (error) { tx.abort(); reject(error); }
   });
 };
+let clipsLoaded = false; // the story screen waits for this after a reload instead of deciding the story is gone
 async function loadClips() {
-  if (DEV.has("data")) return;
+  if (DEV.has("data")) { clipsLoaded = true; return; }
   try { const all = await idbDo("readonly", (st) => st.getAll()); clips = all.sort((a, b) => b.at - a.at).map(withUrls); } catch {}
+  clipsLoaded = true;
 }
 const clipTotal = () => clips.reduce((a, c) => a + (c.dur || 0), 0);
 const fmtDur = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
