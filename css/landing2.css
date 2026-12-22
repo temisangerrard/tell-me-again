@@ -131,3 +131,21 @@
   .scene .bubble.a { display: none; }
   .welcome.js [data-reveal] { opacity: 1; transform: none; transition: none; }
 }
+
+/* ---- pricing */
+.pricing { padding: clamp(56px, 8vw, 100px) 0 24px; }
+.pricing h2 { font: 800 clamp(2.4rem, 8vw, 4.6rem)/.95 var(--num); text-transform: uppercase; margin: 0 0 20px; }
+.pricing .curs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.pricing .plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.pricing .plan { border: 2px solid var(--line); border-radius: 24px; padding: 28px 24px; display: flex; flex-direction: column; gap: 10px; }
+.pricing .plan.lead { border-color: var(--text); }
+.pricing .plan h3 { font: 800 1.5rem/1.1 var(--display); margin: 0; }
+.pricing .amt { margin: 0; } .pricing .amt b { font: 800 3rem/1 var(--num); } .pricing .amt span { color: var(--muted); }
+.pricing .plan ul { list-style: none; padding: 0; margin: 8px 0 16px; display: grid; gap: 8px; flex: 1; font-size: 1rem; }
+.pricing .plan li::before { content: "✓"; font-weight: 800; margin-right: 10px; }
+.pricing .plan .btn { color: var(--text); }
+.pricing .plan .cta, .pricing .plan .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; text-decoration: none; }
+.pricing .gift { text-align: center; }
+.pricing .extras { list-style: none; padding: 0; margin: 24px 0 8px; border-top: 1px solid var(--line); }
+.pricing .extras li { display: flex; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 1rem; }
+.pricing .extras span { flex: 1; }

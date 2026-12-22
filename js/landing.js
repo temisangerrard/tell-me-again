@@ -59,6 +59,8 @@ function landingBody(faqHTML) {
     <section class="how2" aria-label="How Tell Me Again works"><div class="in"><h2 data-reveal>How it works</h2>
       <ol class="hw"><li data-reveal><span>01</span><b>Sit with someone you love.</b><p>Or sit on your own and tell your story.</p></li><li data-reveal><span>02</span><b>Follow a good question.</b><p>Choose topics. Use the follow-ups to find the story behind the first answer.</p></li><li data-reveal><span>03</span><b>Keep their own words.</b><p>Save the recording. Turn it into text if you choose, then check and fix the names and places.</p></li><li data-reveal><span>04</span><b>Make the book.</b><p>Pick the stories that go in. Print it or save it as a PDF.</p></li></ol></div></section>
 
+    ${pricingHTML()}
+
     <section aria-label="Common questions" class="faqwrap">${faqHTML}</section>
 
     <section class="blk coral endblk"><div class="in col center" data-reveal><div class="cast">${cast("gran", { size: 210 })}${cast("aunty", { size: 210 })}${cast("mum", { size: 210 })}${cast("dad", { size: 210 })}${cast("kid", { size: 190 })}</div><h2>Someone's still around to ask.</h2><button class="cta" id="go2" type="button">Start your family</button></div></section>
@@ -67,7 +69,7 @@ function landingBody(faqHTML) {
 
 // ---- reveal on scroll, and the three live games (each runs only while on screen, and stops when the page is gone)
 function wireLanding(root) {
-  root.classList.add("js"); let reported = false;
+  root.classList.add("js"); let reported = false; wirePricing(root);
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((es) => { reported = true; es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("shown"); io.unobserve(e.target); } }); }, { threshold: 0.12 }) : null;
   root.querySelectorAll("[data-reveal]").forEach((n) => (io ? io.observe(n) : n.classList.add("shown")));
   const lp = io ? new IntersectionObserver((es) => { reported = true; es.forEach((e) => { const r = e.target.__run; if (r) r(e.isIntersecting); }); }, { threshold: 0.15 }) : null;
