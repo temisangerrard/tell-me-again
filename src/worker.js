@@ -47,15 +47,40 @@ async function transcribe(req, env, url, ip) {
   if (!buf.byteLength) return json({ error: "No audio came through." }, 400);
   if (buf.byteLength > MAX_AUDIO) return json({ error: "That recording is too long to turn into text in one go. Try a shorter answer." }, 413);
   const lang = (url.searchParams.get("lang") || "").toLowerCase(), names = (() => { try { return decodeURIComponent(req.headers.get("x-names") || ""); } catch { return ""; } })().replace(/[\u0000-\u001f<>]/g, "").slice(0, 180).trim();  // from a header; older cached pages may still send them in the query, which is simply ignored now
-  try {
+  const model = txModel(env);
+  try { return json(await TX_RUN[model](env, buf, type, lang, names)); }
+  catch (e) {
+    console.error(`transcribe (${model}) failed:`, e && e.message);
+    if (model !== "whisper") { try { return json(await TX_RUN.whisper(env, buf, type, lang, names)); } catch (e2) { console.error("transcribe (whisper) failed:", e2 && e2.message); } }
+    return json({ error: "The speech service had a problem. Please try again in a minute." }, 502);
+  }
+}
+// Which speech model. TX_MODEL picks one ("whisper" or "nova"); Whisper is the default and the fallback. On five test voices
+// (docs/plans/2026-12-22-product-rework.md) Nova-3 was no better than Whisper, so it stays opt-in until real recordings say otherwise.
+const txModel = (env) => (env.TX_MODEL && TX_RUN[env.TX_MODEL] ? env.TX_MODEL : "whisper");
+const TX_RUN = {
+  async whisper(env, buf, type, lang, names) {
     const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
       audio: b64(buf), task: "transcribe", vad_filter: true,
       ...(LANGS.has(lang) ? { language: lang } : {}),
       ...(names ? { initial_prompt: `A family conversation. Names and places: ${names}.` } : {}) // helps with names, which the model otherwise spells by sound
     });
-    return json({ text: String((r && r.text) || "").trim(), words: (r && r.word_count) || 0 });
-  } catch (e) { console.error("transcribe failed:", e && e.message); return json({ error: "The speech service had a problem. Please try again in a minute." }, 502); }
-}
+    return { text: String((r && r.text) || "").trim(), words: (r && r.word_count) || 0, model: "whisper" };
+  },
+  async nova(env, buf, type, lang, names) {
+    const r = await env.AI.run("@cf/deepgram/nova-3", {
+      audio: { body: new Response(buf).body, contentType: type === "application/octet-stream" ? "audio/webm" : type },
+      smart_format: true, punctuate: true, paragraphs: true, numerals: false,
+      language: lang || "en", // keyterm prompting needs a set language; the app sends its language, English by default
+      ...(names ? { keyterm: names.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20).join(" ") } : {})
+    });
+    const alt = r && r.results && r.results.channels && r.results.channels[0] && r.results.channels[0].alternatives && r.results.channels[0].alternatives[0];
+    if (!alt) throw new Error("nova: no transcript");
+    const para = alt.paragraphs && alt.paragraphs.transcript; // blank lines between paragraphs, where the speaker paused
+    const text = String(para || alt.transcript || "").trim();
+    return { text, words: (alt.words || []).length, model: "nova" };
+  }
+};
 
 /* ---------- Call relay ----------
  * Voice calls go straight between phones. Some networks block that, so when a Cloudflare Realtime TURN key is configured
