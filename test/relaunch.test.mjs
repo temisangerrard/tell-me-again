@@ -132,3 +132,18 @@ test("an old backup that chose a storybook still restores", () => withApp((w) =>
   const b = w.parseBackup(JSON.stringify({ app: "Tell Me Again", version: 1, recordings: [], family: JSON.parse(fam) }));
   assert.ok(b, "accepted");
 }));
+
+test("a new family gets the whole life spine; one made earlier gets work, money and moving added once", async () => {
+  const fresh = app(); await fresh.ready;
+  assert.equal(fresh.w.eval("JSON.stringify(S.chapters)"), fresh.w.eval("JSON.stringify(CHAPTERS.map((c) => c.id))"), "every topic on for a new family");
+  await fresh.close();
+  const old = app({ step: 7, name: "Ade", chapNew: 1, chapters: ["names", "home", "food", "us", "parent", "things"] }); await old.ready;
+  const ch = old.w.eval("S.chapters");
+  for (const id of ["work", "money", "journey", "travel", "turns", "hard"]) assert.ok(ch.includes(id), id);
+  assert.ok(!ch.includes("faith") && !ch.includes("nation"), "topics they left off stay off");
+  assert.equal(old.w.eval("S.chapNew"), 2);
+  await old.close();
+  const chose = app({ step: 7, name: "Ade", chapNew: 2, chapters: ["names"] }); await chose.ready;
+  assert.equal(chose.w.eval("JSON.stringify(S.chapters)"), '["names"]', "a family that has already had the new topics keeps its own choice");
+  await chose.close();
+});

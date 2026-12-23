@@ -13,7 +13,7 @@ test("every question is complete and well-formed", () => {
     assert.ok(C.some((c) => c.id === q.c), `${q.id}: chapter exists`);
     assert.ok([1, 2, 3, 4].includes(q.d), `${q.id}: depth 1 to 4`);
     assert.ok(q.q.length > 15, `${q.id}: a real prompt`); assert.equal((q.q.match(/\?/g) || []).length <= 2, true, `${q.id}: one idea at a time`);
-    assert.ok(Array.isArray(q.f) && q.f.length >= 2 && q.f.every((f) => /\?/.test(f)), `${q.id}: follow-ups are questions`);
+    assert.ok(Array.isArray(q.f) && q.f.length >= 3 && q.f.every((f) => /\?/.test(f)) && new Set(q.f).size === q.f.length, `${q.id}: at least three different follow-ups, all questions`);
     assert.ok(q.tip && q.tip.length > 10, `${q.id}: a tip for the asker`);
     assert.ok(pages.includes(q.page), `${q.id}: a book page type`);
     if (q.for) assert.ok(q.for.length && q.for.every((r) => rels.includes(r)), `${q.id}: for uses known relations`);
@@ -53,4 +53,45 @@ test("when we don't know who someone is to you, we only suggest questions that s
     assert.ok(s.every((q) => !q.for), `no relationship-specific question for ${JSON.stringify(rel)}`);
   }
   assert.ok(w.suggestFor("sibling").some((q) => q.id === "us-room"), "a known sibling still gets sibling questions");
+});
+
+const YES_NO = /^(is|are|was|were|am|do|does|did|have|has|had|can|could|would|will|should|shall)\b/i;
+test("questions and follow-ups open stories: none starts with a yes/no word", () => {
+  for (const q of Q) {
+    assert.ok(!YES_NO.test(q.q), `${q.id}: "${q.q}" can be answered yes or no`);
+    for (const f of q.f) assert.ok(!YES_NO.test(f), `${q.id}: follow-up "${f}" can be answered yes or no`);
+  }
+});
+
+test("sensitive questions tell the asker how to offer a way out", () => {
+  const sens = Q.filter((q) => q.sensitive);
+  assert.ok(sens.length >= 10, "hard topics are marked");
+  for (const q of sens) assert.match(q.tip, /skip|stop|break|pass|say no/i, `${q.id}: tip offers a way out`);
+});
+
+test("the bank follows a life spine, with turning points in every era", () => {
+  assert.ok(Q.length >= 200, `${Q.length} questions`);
+  const spine = ["names", "home", "fun", "work", "money", "journey", "travel", "love", "parent", "turns", "faith", "hard", "wisdom"];
+  for (const c of spine) {
+    assert.ok(C.some((x) => x.id === c), `${c} is a chapter`);
+    assert.ok(Q.some((q) => q.c === c && q.d >= 3), `${c} has a deeper question that opens a turning point`);
+  }
+  assert.ok(Q.filter((q) => q.c === "work").length >= 15, "first job, second job and how each one came");
+  assert.ok(Q.filter((q) => q.c === "money").length >= 10, "how money was earned, saved and lost");
+  assert.equal(Object.keys(w.CHAPTER_PAGE).sort().join(), C.map((c) => c.id).sort().join(), "every chapter has a book page type");
+});
+
+test("questions for anyone work read aloud or answered about your own life", () => {
+  for (const q of Q.filter((x) => !x.for)) for (const t of [q.q, ...q.f]) assert.ok(!/\b(me|my|I)\b/.test(t), `${q.id}: "${t}" speaks as the asker`);
+  const mine = w.suggestFor("self");
+  assert.ok(mine.length >= 150, "someone telling their own life gets the whole spine");
+  for (const c of ["work", "money", "journey", "travel", "love", "turns", "hard", "wisdom"]) assert.ok(mine.some((q) => q.c === c), `self: ${c}`);
+});
+
+test("questions kept from the old bank keep their ids, and a retired id stays retired", () => {
+  const ids = new Set(Q.map((q) => q.id));
+  for (const id of ["names-10oxgwg", "home-1sgtqm0", "work-1pi3dc4", "work-13aaxr6", "love-1agvsse", "journey-1w7cijf", "us-room", "par-news", "thg-old", "wisdom-zjh00n"]) assert.ok(ids.has(id), id);
+  assert.ok(!ids.has("love-w3rbdj"));
+  const src = readFileSync(new URL("../questions.js", import.meta.url), "utf8");
+  assert.equal((src.match(/\{ id: "[^"]+", c: "/g) || []).length, Q.length, "every question has its id written out, so rewording never changes it");
 });
