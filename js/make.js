@@ -32,14 +32,21 @@ const closeBtn = (close) => { const b = $(`<button class="btn" type="button" sty
 // photos: { story id: "data:image/...;base64,..." }, read ahead of time by magazinePhotos(), since this builds synchronously.
 const SAFE_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const magazineReady = (c) => !!c && (!!(c.text && c.text.trim()) || !!c.photo);
+// What can go in the book: one story per written-up interview, then anything else with words or a photo, oldest first.
+function bookItems() {
+  const done = storiesOf().filter((s) => s.text && s.text.trim() && interviewClips(s.sid).length), inStory = new Set(done.map((s) => s.sid));
+  const st = done.map((s) => ({ id: s.id, q: s.title || "A story", text: s.text, at: s.at, who: s.who, photo: (interviewClips(s.sid).find((c) => c.photo) || {}).photo, voiced: true }));
+  const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, voiced: hasAudio(c) }));
+  return [...st, ...loose].sort((a, b) => a.at - b.at);
+}
 async function magazinePhotos(ids) {
-  const out = {};
-  for (const id of ids) { const c = clips.find((x) => x.id === id); if (c && c.photo) out[id] = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(c.photo); }); }
+  const out = {}, items = bookItems();
+  for (const id of ids) { const c = items.find((x) => x.id === id); if (c && c.photo) out[id] = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(c.photo); }); }
   return out;
 }
 function buildMagazine(ids, photos = {}) {
   if (!Array.isArray(ids) || !ids.length) throw new Error("Choose at least one story with a transcript.");
-  const selected = ids.map(id => clips.find(c => c.id === id));
+  const items = bookItems(), selected = ids.map(id => items.find(c => c.id === id));
   if (new Set(ids).size !== ids.length || selected.some(c => !c || !((c.text && c.text.trim()) || photos[c.id]))) throw new Error("Every selected story needs a transcript.");
   const pic = (c) => (SAFE_IMG.test(photos[c.id] || "") ? `<figure><img src="${photos[c.id]}" alt=""></figure>` : "");
   const family = famName(S.name) || "Our family", color = /^#[0-9a-f]{6}$/i.test(S.color) ? S.color : "#e26b3f";
@@ -61,11 +68,11 @@ function buildMagazine(ids, photos = {}) {
   </style></head><body>
   <section class="page cover"><div><span class="label">Family stories · Volume 01</span></div><div><div class="seal" aria-hidden="true">${esc(initial(family))}</div><h1>${esc(family)}</h1>${S.saying ? `<p class="saying">${esc(S.saying)}</p>` : ""}${S.town ? `<p>${esc(S.town)}</p>` : ""}</div><div class="cover-bottom"><span>${selected.length} ${selected.length === 1 ? "story" : "stories"}, in our own words</span><span>Tell Me Again</span></div></section>
   <section class="page contents"><span class="label">In this volume</span><h2>Our stories</h2><ol>${selected.map((c,i) => `<li><span>${String(i+1).padStart(2,"0")}</span><div>${esc(c.q)}</div></li>`).join("")}</ol></section>
-  ${selected.map((c,i) => `<article><span class="label">${esc(family)} · Story ${String(i+1).padStart(2,"0")}</span><h2>${esc(c.q)}</h2>${pic(c)}<div class="story-text">${paragraphs(c.text || "")}</div><p class="recorded">${hasAudio(c) ? "Recorded" : "Written"} ${esc(new Date(c.at).toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"}))}</p><div class="end">${esc(family)} · Family stories</div></article>`).join("")}
+  ${selected.map((c,i) => `<article><span class="label">${esc(family)} · Story ${String(i+1).padStart(2,"0")}</span><h2>${esc(c.q)}</h2>${pic(c)}<div class="story-text">${paragraphs(c.text || "")}</div><p class="recorded">${c.voiced ? "Recorded" : "Written"} ${esc(new Date(c.at).toLocaleDateString("en-GB", {day:"numeric",month:"long",year:"numeric"}))}</p><div class="end">${esc(family)} · Family stories</div></article>`).join("")}
   </body></html>`;
 }
 function magazineSheet() {
-  const available = clips.filter(magazineReady);
+  const available = bookItems();
   const body = $(`<div><h2>Make a magazine</h2><div class="mag-stories"></div><label style="display:flex;gap:12px;align-items:flex-start;margin:24px 0"><input id="reviewed" type="checkbox" style="margin-top:5px"><span>I've reviewed these transcripts and have permission to include them.</span></label><button class="cta" type="button" disabled>Preview magazine</button><p class="err" role="status"></p></div>`);
   const selected = new Set();
   const go = body.querySelector(".cta"), reviewed = body.querySelector("#reviewed");

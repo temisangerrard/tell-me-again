@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 export { Room } from "./room.js";
 import { lore } from "./lore.js";
+import { story } from "./story.js";
 import { auth } from "./auth.js";
 export { Account } from "./account.js";
 
@@ -90,6 +91,7 @@ export default {
     if (url.pathname === "/api/ice") return iceServers(req, env, ip);
     if (url.pathname === "/api/transcribe") return transcribe(req, env, url, ip);
     if (url.pathname === "/api/lore") return lore(req, env, ip, strict, json);
+    if (url.pathname === "/api/story") return story(req, env, ip, strict, json);
     if (url.pathname === "/api/rooms" && req.method === "POST") {
       if (!(await strict(env, "create", ip, 20, 60000))) return tooMany(); // 20 new rooms a minute per address
       for (let i = 0; i < 6; i++) {

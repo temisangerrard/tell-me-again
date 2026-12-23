@@ -21,7 +21,7 @@ test("personal names travel in a header, never in the address, and request logs 
 });
 
 test("the notice tells the truth about cookies, email, addresses and the AI helper, and the version moved", () => {
-  const p = read("js/privacy.js"); assert.match(p, /PRIVACY_V = "2026-11-05"/);
+  const p = read("js/privacy.js"); assert.match(p, /PRIVACY_V = "2026-12-22"/); assert.match(p, /writing model on Cloudflare/);
   assert.ok(!/<p class="para">None\. The app stores/.test(p), "no longer says there are no cookies at all");
   for (const w of ["login cookie", "Cloudflare delivers that email", "scrambled version", "sends nothing to Google"]) assert.ok(p.includes(w), w);
 });

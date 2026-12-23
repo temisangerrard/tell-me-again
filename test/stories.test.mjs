@@ -20,7 +20,7 @@ test("you can tell your own story: Write saves a story under your name, with no 
   assert.equal(w.eval("selfPerson().n"), "Tolu"); assert.equal(w.eval("selfPerson().rel"), "self");
   const stored = await w.eval('idbDo("readonly", (st) => st.getAll())'); assert.equal(stored.length, 1); assert.equal(stored[0].text, "We took the night bus.");
   assert.equal(stored[0]._photoUrl, undefined);
-  const row = d.querySelector(".clips li"); assert.ok(row, "story in the library");
+  const row = d.querySelector(".stlist > li"); assert.ok(row, "story in the library");
   assert.equal(row.querySelector("audio"), null, "a written story has no player"); assert.ok(row.querySelector(".shr"), "Share"); assert.match(row.textContent, /Written/);
 }));
 

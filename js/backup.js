@@ -18,7 +18,7 @@ async function createBackup() {
     const data = new Uint8Array(await c.blob.arrayBuffer()); let binary = "";
     for (let i = 0; i < data.length; i += 32768) binary += String.fromCharCode(...data.subarray(i, i + 32768));
     recordings.push({ id: c.id, q: c.q, ...(c.who ? { who: c.who } : {}), at: c.at, dur: c.dur, type: c.blob.type, size: c.blob.size, audio: btoa(binary),
-      ...(c.text !== undefined ? { text: c.text, tx: c.tx || "typed", txAt: c.txAt } : {}), ...(c.recordingConsent ? { recordingConsent: c.recordingConsent } : {}),
+      ...(c.text !== undefined ? { text: c.text, tx: c.tx || "typed", txAt: c.txAt } : {}), ...(c.recordingConsent ? { recordingConsent: c.recordingConsent } : {}), ...(c.sid ? { sid: c.sid } : {}),
       ...(c.photo ? { photoType: c.photo.type || "image/jpeg", photoSize: c.photo.size, photo: await b64(c.photo) } : {}) });
   }
   return JSON.stringify({ app: "Tell Me Again", version: 1, exportedAt: new Date().toISOString(), family, theme: getTheme(), recordings });
@@ -42,7 +42,7 @@ function parseBackup(text) {
   if (!f.chapters.every(k => CHAPTERS.some(c => c.id === k)) || !f.makes.every(k => MAKES.some(([id]) => id === k))) return bad();
   if (!Number.isInteger(f.told) || !number(f.told, 10000000) || !Number.isInteger(f.step) || !number(f.step, 7)) return bad();
   if (!Array.isArray(f.wins) || f.wins.length > 1000 || !f.wins.every(w => object(w) && string(w.n, 120) && Number.isInteger(w.c) && number(w.c, 10000000))) return bad();
-  if (!Array.isArray(f.sittings) || f.sittings.length > 10000 || !f.sittings.every(s => object(s) && string(s.d, 40) && Number.isFinite(Date.parse(s.d)) && ["up", "down"].includes(s.r) && strings(s.t, 30, 120) && (s.p === undefined || string(s.p, 80)) && (s.heard === undefined || string(s.heard, 400)) && (s.told === undefined || s.told === true))) return bad();
+  if (!Array.isArray(f.sittings) || f.sittings.length > 10000 || !f.sittings.every(s => object(s) && string(s.d, 40) && Number.isFinite(Date.parse(s.d)) && (s.r === null || ["up", "down"].includes(s.r)) && strings(s.t, 30, 120) && (s.p === undefined || string(s.p, 80)) && (s.heard === undefined || string(s.heard, 400)) && (s.told === undefined || s.told === true))) return bad();
   if (!object(f.whotRules)) return bad();
   for (const key of Object.keys(family.whotRules)) {
     if (key === "hand" ? ![0,4,5,6,7].includes(f.whotRules[key]) : typeof f.whotRules[key] !== "boolean") return bad();
@@ -54,6 +54,7 @@ function parseBackup(text) {
     if (!Array.isArray(f.people) || f.people.length > 200) return bad();
     family.people = f.people.map((p) => object(p) && short(p.n, 40).trim() ? { n: short(p.n, 40).trim(), born: /^\d{0,4}$/.test(p.born || "") ? p.born || "" : "", ...(RELATIONS.some(([k]) => k === p.rel) ? { rel: p.rel } : {}), ...(object(p.av) ? { av: avClean(p.av) } : {}) } : null).filter(Boolean);
   }
+  if (Array.isArray(f.stories)) family.stories = f.stories.slice(0, 2000).filter(object).map((s) => ({ id: short(s.id, 80), sid: short(s.sid, 80), who: short(s.who, 40), title: short(s.title, 80), text: short(s.text, 30000), at: Number(s.at) || 0, made: Number(s.made) || 0, state: s.state === "edited" ? "edited" : "ai" })).filter((s) => s.sid && s.text.trim());
   if (object(f.lore) && object(f.lore.clips)) {
     family.lore = { clips: {} };
     for (const [id, e] of Object.entries(f.lore.clips).slice(0, 2000)) if (object(e)) family.lore.clips[short(id, 80)] = { who: short(e.who, 40), q: short(e.q, 200), at: Number(e.at) || 0, tl: Number(e.tl) || 0,
@@ -81,6 +82,7 @@ function parseBackup(text) {
       if (!object(c.recordingConsent) || !["in-person", "remote"].includes(c.recordingConsent.method) || !number(c.recordingConsent.at, 8640000000000000)) return bad();
       out.recordingConsent = { method: c.recordingConsent.method, at: c.recordingConsent.at };
     }
+    if (c.sid !== undefined) { if (!string(c.sid, 80)) return bad(); out.sid = c.sid; } // the interview this answer belongs to
     if (c.photo !== undefined) { // a photo that goes with the story
       if (typeof c.photo !== "string" || !string(c.photoType, 40) || !/^image\/(jpeg|png|webp|gif)$/i.test(c.photoType) || !Number.isInteger(c.photoSize) || !number(c.photoSize, BACKUP_LIMIT)) return bad();
       if (c.photo.length !== 4 * Math.ceil(c.photoSize / 3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(c.photo)) return bad();

@@ -1,0 +1,133 @@
+"use strict";
+// An interview becomes one story. Every answer is saved with the question that was asked and the interview it belongs to (sid).
+// When the interview ends, the answers are turned into text, then the questions and answers go together to the story writer,
+// which writes one piece in the storyteller's own voice. The story lives in S.stories; its photo rides on the first answer.
+let storyView = null; // the interview whose story is open on the Sit tab, if any
+const storiesOf = () => (S.stories ||= []);
+const interviewClips = (sid) => clips.filter((c) => c.sid === sid).sort((a, b) => a.at - b.at);
+const storyFor = (sid) => storiesOf().find((s) => s.sid === sid);
+const isFreeQ = (q) => !q || q === "Free story";
+const writing = new Map(); // sid -> the write-up in progress
+
+// Recordings made before interviews were linked: one speaker's answers less than 20 minutes apart are one interview.
+function groupOldClips() {
+  let cur = null, last = null;
+  clips.filter((c) => hasAudio(c) && !c.sid).sort((a, b) => a.at - b.at).forEach((c) => {
+    if (!cur || c.who !== last.who || c.at - (last.at + (last.dur || 0) * 1000) > 20 * 60e3) cur = "old-" + c.id;
+    c.sid = cur; last = c; saveClip(c).catch(() => {});
+  });
+}
+
+// A written-up story whose recordings were all deleted goes too: from the library, the magazine and backups.
+function pruneStories() {
+  if (!clipsLoaded) return;
+  const live = new Set(clips.map((c) => c.sid).filter(Boolean)), before = storiesOf().length;
+  S.stories = storiesOf().filter((s) => live.has(s.sid)); if (S.stories.length !== before) save();
+}
+// Everything the family has to read, newest first: interviews (written up or not) and stories typed in.
+function storyItems(who) {
+  if (clips.some((c) => hasAudio(c) && !c.sid)) groupOldClips();
+  const seen = new Map();
+  clips.forEach((c) => { if (c.sid && (!who || c.who === who)) { const g = seen.get(c.sid) || []; g.push(c); seen.set(c.sid, g); } });
+  const interviews = [...seen].map(([sid, g]) => { g.sort((a, b) => a.at - b.at); const s = storyFor(sid); return { kind: "interview", sid, who: g[0].who, at: g[0].at, title: s && s.title ? s.title : isFreeQ(g[0].q) ? `${g[0].who || "A"} story` : g[0].q, story: s, parts: g, photo: g.find((c) => c.photo) }; });
+  const typed = clips.filter((c) => !c.sid && !hasAudio(c) && (!who || c.who === who)).map((c) => ({ kind: "written", id: c.id, who: c.who, at: c.at, title: c.q, clip: c, photo: c.photo ? c : null }));
+  return [...interviews, ...typed].sort((a, b) => b.at - a.at);
+}
+
+async function canWriteUp() { return (S.consent.transcribe && S.consent.write) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
+function writeUp(sid, onStep = () => {}) {
+  if (writing.has(sid)) return writing.get(sid);
+  const run = (async () => {
+    const parts = interviewClips(sid); if (!parts.length) throw new Error("This interview has no recordings.");
+    const who = parts[0].who || "", todo = parts.filter((c) => hasAudio(c) && c.text === undefined);
+    for (const [i, c] of todo.entries()) {
+      onStep(todo.length > 1 ? `Listening to answer ${i + 1} of ${todo.length}` : "Listening to the answer");
+      if (txBusy.has(c.id)) continue; txBusy.add(c.id);
+      try { await transcribeClip(c); } finally { txBusy.delete(c.id); }
+    }
+    const qa = parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() }));
+    if (!qa.length) throw new Error("We couldn't hear any speech in this interview. Record a little more and try again.");
+    onStep(`Writing ${who ? who + "'s" : "the"} story`);
+    const pr = (S.people || []).find((p) => p.n === who);
+    let r; try { r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", names: txNames(), qa }) }); }
+    catch { throw new Error("You're offline. The recordings are safe; write up the story when you're back online."); }
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't write the story. Please try again.");
+    if (!j.story) throw new Error("There wasn't enough said to make a story. Record a little more and try again.");
+    let s = storyFor(sid); if (!s) { s = { id: sid, sid, who, at: parts[0].at }; storiesOf().unshift(s); }
+    Object.assign(s, { title: j.title || (isFreeQ(parts[0].q) ? "" : parts[0].q), text: j.story, made: Date.now(), state: "ai" }); save();
+    return s;
+  })();
+  writing.set(sid, run); run.finally(() => writing.delete(sid)).catch(() => {});
+  return run;
+}
+
+// The story screen: the story, its photo, the voice, and the interview it came from.
+function renderStory(box, sid, msg) {
+  const parts = interviewClips(sid), s = storyFor(sid);
+  if (!parts.length && !clipsLoaded) { box.replaceChildren($(`<p class="hint" role="status">Opening the story</p>`)); return true; } // main.js redraws once loaded
+  if (!parts.length) { storyView = null; return renderSitHome(box, msg); }
+  const who = parts[0].who || "";
+  const back = $(`<button class="btn gback" type="button">‹ Back</button>`); back.onclick = () => { storyView = null; renderSit(box); };
+  const when = new Date(parts[0].at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  box.replaceChildren(back, $(`<p class="stkick">${esc(who)} · ${esc(when)}</p>`));
+  if (msg) box.append($(`<p class="hint" role="status">${esc(msg)}</p>`));
+  const body = $(`<div class="stbody"></div>`); box.append(body);
+  const start = async () => {
+    if (!(await canWriteUp())) { paint(); return; }
+    const w = $(`<div class="writing" role="status" aria-live="polite"><div class="pen" aria-hidden="true"></div><h2>Writing up ${esc(who ? who + "'s" : "the")} story</h2><p class="step">Getting ready</p></div>`);
+    body.replaceChildren(w);
+    try { await writeUp(sid, (t) => { w.querySelector(".step").textContent = t; }); if (box.isConnected && storyView === sid) renderStory(box, sid); }
+    catch (e) { if (box.isConnected && storyView === sid) paint(e.message); }
+  };
+  function paint(err) {
+    const st = storyFor(sid); body.replaceChildren();
+    if (st && st.text) {
+      const title = $(`<textarea class="sttitle" rows="1" maxlength="80" aria-label="Story title"></textarea>`); title.value = st.title || ""; title.placeholder = "Give it a title";
+      title.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
+      const text = $(`<textarea class="sttext" aria-label="The story. You can edit it."></textarea>`); text.value = st.text;
+      const fit = () => { for (const t of [title, text]) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; } };
+      const note = $(`<p class="txs">${st.state === "edited" ? "Edited by you." : "Written from the interview. Check the names and places."}</p>`);
+      title.oninput = () => { title.value = title.value.replace(/\n/g, " "); fit(); st.title = title.value; st.state = "edited"; note.textContent = "Edited by you."; save(); };
+      text.oninput = () => { st.text = text.value; st.state = "edited"; note.textContent = "Edited by you."; fit(); save(); };
+      body.append(title, text, note); requestAnimationFrame(fit);
+    } else {
+      body.append($(`<div class="stempty"><h2>${parts.length} ${parts.length === 1 ? "answer" : "answers"} from ${esc(who || "this interview")}</h2><p class="para">Write them up as one story, in ${esc(who || "their")} own words.</p></div>`));
+      if (err) body.append($(`<p class="err" role="status">${esc(err)}</p>`));
+      const go = $(`<button class="cta" type="button">${err ? "Try again" : "Write up the story"}</button>`); go.onclick = start; body.append(go);
+    }
+    const first = parts[0], ph = $(`<div class="stphoto"></div>`), paintPhoto = () => ph.replaceChildren(photoControls(first, paintPhoto)); paintPhoto(); body.append(ph);
+    const acts = $(`<div><div class="stacts">${st && st.text ? `<button class="btn" type="button" data-a="share">Share</button><button class="btn" type="button" data-a="again">Write it again</button>` : ""}</div><p class="hint" role="status" id="stm"></p></div>`);
+    const sh = acts.querySelector('[data-a="share"]'); if (sh) sh.onclick = async () => { body.querySelector("#stm").textContent = await shareStory({ who, q: st.title || "", text: st.text, blob: parts.length === 1 ? first.blob : null, photo: first.photo }); };
+    const ag = acts.querySelector('[data-a="again"]'); if (ag) ag.onclick = () => { if (st.state === "edited" && !confirm("Write it again from the interview? Your edits to this story will be replaced.")) return; start(); };
+    body.append(acts);
+    const iv = $(`<details class="fold ivlog"${st && st.text ? "" : " open"}><summary>The interview <span class="cnt">${parts.length} ${parts.length === 1 ? "answer" : "answers"}</span></summary><ul class="clips"></ul></details>`);
+    parts.forEach((c) => iv.querySelector(".clips").append(clipRow(c, box)));
+    body.append(iv);
+  }
+  if (!s && writing.has(sid)) start(); else paint();
+  return true;
+}
+
+// A list of stories: tap one to open it.
+function storyList(box, who) {
+  const items = storyItems(who); if (!items.length) return null;
+  const ul = $(`<ul class="stlist"></ul>`);
+  items.forEach((it) => {
+    if (it.kind === "written") { ul.append(clipRow(it.clip, box)); return; }
+    const sub = it.story && it.story.text ? `${it.story.text.split(/\s+/).length} words` : `${it.parts.length} ${it.parts.length === 1 ? "answer" : "answers"} · ready to write up`;
+    const li = $(`<li class="stcard"><button type="button">${it.photo && it.photo._photoUrl ? `<img src="${it.photo._photoUrl}" alt="">` : `<span class="stinit" aria-hidden="true" style="--tint:${tintFor(it.who || "")}">${esc(initial(it.who || "?"))}</span>`}<span class="stmeta"><b>${esc(it.title)}</b><em>${esc(it.who || "")} · ${ago(it.at)} · ${sub}</em></span></button></li>`);
+    li.querySelector("button").onclick = () => { storyView = it.sid; renderSit(box); window.scrollTo(0, 0); };
+    ul.append(li);
+  });
+  return ul;
+}
+
+// When an interview ends: open its story and start writing it up.
+async function afterInterview(box, made) {
+  const c = clips.find((x) => made.includes(x.id) && x.sid); if (!c) return false;
+  S.sittings.push({ d: new Date().toISOString(), r: null, t: [], ...(c.who ? { p: c.who } : {}) });
+  sitting = null; pinnedQ = null; storyView = c.sid; save();
+  renderSit(box); window.scrollTo(0, 0);
+  if (!storyFor(c.sid)) { const b = box.querySelector(".stempty + .cta, .stbody .cta"); if (b) b.click(); }
+  return true;
+}

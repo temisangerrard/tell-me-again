@@ -99,7 +99,7 @@ function clipRow(c, box) {
     if (pendingClipEdits.has(c.id)) pendingClipEdits.get(c.id).cancel();
     await Promise.allSettled([...clipWrites]);
     try { await idbDo("readwrite", (st) => st.delete(c.id)); } catch { tx.append($(`<p class="err">The recording couldn't be deleted.</p>`)); return; }
-    dropUrls(c); clips = clips.filter((x) => x.id !== c.id); renderSit(box, "Story deleted.");
+    dropUrls(c); clips = clips.filter((x) => x.id !== c.id); pruneStories(); if (storyView && !clips.some((x) => x.sid === storyView)) storyView = null; renderSit(box, "Story deleted.");
   };
   paint(); li._run = run; return li;
 }
@@ -162,6 +162,7 @@ function renderSitting(box, msg) {
     rec.disabled = false;
     const who = S.seats[1] || "Storyteller", made = await runInterview(stream, who, q);
     if (!box.isConnected) return;
+    if (made.length && (await afterInterview(box, made))) return;
     renderSitting(box, made.length ? `Saved ${made.length} ${made.length === 1 ? "recording" : "recordings"} on this device. You'll find them under Recorded.` : "Nothing was kept. Answers under a few seconds are treated as skips.");
     if (S.consent.transcribe && S.autoTx) made.forEach((id) => { const c = clips.find((x) => x.id === id), li = c && [...document.querySelectorAll(".clips li")].find((x) => x.querySelector("audio") && x.querySelector("audio").src === c.url); if (li && li._run) li._run(); });
   };

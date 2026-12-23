@@ -5,9 +5,9 @@
 let tabNow = "sit";
 const viewNow = () => {
   const home = S.step === 7, sit = home && tabNow === "sit";
-  return { step: S.step, tab: home ? tabNow : null, person: sit && !sitting ? personView || null : null, sit: sit && !!sitting };
+  return { step: S.step, tab: home ? tabNow : null, person: sit && !sitting ? personView || null : null, story: sit && !sitting ? storyView || null : null, sit: sit && !!sitting };
 };
-const sameView = (a, b) => !!a && !!b && a.step === b.step && a.tab === b.tab && a.person === b.person && a.sit === b.sit;
+const sameView = (a, b) => !!a && !!b && a.step === b.step && a.tab === b.tab && a.person === b.person && a.story === b.story && a.sit === b.sit;
 function navMark() {
   const cur = history.state && history.state.v, v = viewNow();
   if (sameView(cur, v)) return;
@@ -19,6 +19,7 @@ function navRestore() {
   if (!v || v.step !== S.step || S.step !== 7) return;
   if (v.tab && TABS.some(([id]) => id === v.tab)) tabNow = v.tab;
   if (v.person && (S.people || []).some((p) => p.n === v.person)) personView = v.person;
+  if (v.story) storyView = v.story; // checked against the recordings when the story screen draws
 }
 function closeTopSheet() {
   const top = [...document.querySelectorAll(".sheetback")].pop(); if (!top) return false;
@@ -32,7 +33,7 @@ window.addEventListener("popstate", (e) => {
   if (busy || closeTopSheet()) { history.pushState({ ...(e.state || {}), v: viewNow() }, "", location.href); return; }
   if (v.step !== S.step) { S.step = v.step; save(); }
   if (!v.sit && sitting) { sitting = null; pinnedQ = null; }
-  personView = v.person || null;
+  personView = v.person || null; storyView = v.story || null;
   tabNow = v.tab || "sit";
   render(); window.scrollTo(0, 0);
 });

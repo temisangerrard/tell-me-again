@@ -9,7 +9,7 @@ const ago = (ts) => {
 };
 let personView = null; // whose page is open on the Sit tab, if any
 let pinnedQ = null;    // the question "Next up" suggested, asked first in the sitting it starts
-const renderSit = (box, msg) => { const r = sitting ? renderSitting(box, msg) : personView ? renderPerson(box, personView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
+const renderSit = (box, msg) => { const r = sitting ? renderSitting(box, msg) : storyView ? renderStory(box, storyView, msg) : personView ? renderPerson(box, personView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
 
 // Begin a sitting with these people (the first is the storyteller), or ask who when none are given.
 async function beginSitting(box, names, question) {
@@ -25,7 +25,7 @@ function personStats(p) {
   const mine = clips.filter((c) => c.who === p.n), topics = topicsOn();
   const covered = new Set(mine.map(chapterOfClip).filter((c) => c && topics.includes(c)));
   const last = mine.length ? Math.max(...mine.map((c) => c.at)) : 0;
-  return { mine, covered, total: topics.length, last, stories: mine.length };
+  return { mine, covered, total: topics.length, last, stories: storyItems(p.n).length }; // one interview is one story
 }
 // Who most needs a story: never recorded first, then longest quiet; older relatives sooner. Higher score = sooner.
 function needScore(p, st) {
@@ -106,11 +106,8 @@ function renderSitHome(box, msg) {
   box.append(act);
   const lb = leaderboard(); if (lb) box.append(lb);
 
-  if (clips.length) { // the library: every recording, with its words
-    const sec = $(`<section><h2 class="sec">Recorded <span class="cnt">${clips.length} · ${fmtDur(clipTotal())}</span></h2><ul class="clips"></ul></section>`);
-    clips.forEach((c) => sec.querySelector(".clips").append(clipRow(c, box)));
-    box.append(sec);
-  }
+  const list = storyList(box); // the library: one story per interview, plus stories typed in
+  if (list) { const sec = $(`<section><h2 class="sec">Stories <span class="cnt">${storyItems().length}</span></h2></section>`); sec.append(list); box.append(sec); }
 }
 
 // One person: how their story is coming along, and everything they've said.
@@ -137,8 +134,9 @@ function renderPerson(box, name, msg) {
     heard.forEach((x) => { const li = $(`<li><p>${esc(x.heard)}</p><span>${ago(Date.parse(x.d) || 0)}${x.told ? " · you told them" : ""}</span><button class="lnk" type="button">Send again</button></li>`); li.querySelector("button").onclick = async (e) => { const b = e.currentTarget; b.textContent = (await shareHeard(p.n, x.heard)) || "Send again"; }; hh.querySelector("ul").append(li); });
     box.append(hh);
   }
-  const lib = $(`<section><h2 class="sec">Stories <span class="cnt">${s.stories}</span></h2>${s.stories ? `<ul class="clips"></ul>` : `<p class="hint">${p.rel === SELF ? "Your stories" : `${esc(p.n)}'s stories`} will be here.</p>`}</section>`);
-  s.mine.forEach((c) => lib.querySelector(".clips").append(clipRow(c, box)));
+  const mineList = storyList(box, p.n);
+  const lib = $(`<section><h2 class="sec">Stories <span class="cnt">${storyItems(p.n).length}</span></h2>${mineList ? "" : `<p class="hint">${p.rel === SELF ? "Your stories" : `${esc(p.n)}'s stories`} will be here.</p>`}</section>`);
+  if (mineList) lib.append(mineList);
   box.append(lib);
   const rm = $(`<button class="btn danger" type="button" style="margin-top:24px">Remove ${esc(p.n)} from the family</button>`);
   rm.onclick = () => { if (!confirm(`Remove ${p.n}? Their recordings stay on this device.`)) return; S.people = S.people.filter((x) => x.n !== p.n); save(); personView = null; renderSit(box, `${p.n} removed.`); };
