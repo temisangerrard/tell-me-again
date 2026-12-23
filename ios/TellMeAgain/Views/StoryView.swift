@@ -6,16 +6,14 @@ struct StoryView: View {
     @EnvironmentObject private var store: Store
     let id: UUID
 
-    enum Phase {
-        case idle
-        case working(String)
-        case checking([NameCheck], CheckedContinuation<[NameFix], Never>)
-        case failed(String)
-    }
-    @State private var phase: Phase = .idle
     @State private var askConsent = false
     @State private var confirmRewrite = false
     @StateObject private var player = AnswerPlayer()
+
+    init(id: UUID, confirmingRewrite: Bool = false) {
+        self.id = id
+        _confirmRewrite = State(initialValue: confirmingRewrite)
+    }
 
     var body: some View {
         if let iv = store.interview(id) {
@@ -25,7 +23,9 @@ struct StoryView: View {
                         Kicker(text: "\(iv.storyteller.name) · \(iv.startedAt.formatted(date: .long, time: .omitted))")
                     }
                     content(iv)
-                    InterviewLog(interview: iv, player: player)
+                    if !iv.savedAnswers.isEmpty {
+                        InterviewLog(interview: iv, player: player).disabled(store.writing[id]?.active == true)
+                    }
                 }
                 .padding(20)
                 .frame(maxWidth: 620, alignment: .leading)
@@ -59,48 +59,34 @@ struct StoryView: View {
 
     @ViewBuilder
     private func content(_ iv: Interview) -> some View {
-        switch phase {
-        case .working(let step):
-            WritingView(who: iv.storyteller.isSelf ? nil : iv.storyteller.name, step: step)
-        case .checking(let items, let c):
-            NameCheckView(items: items, text: iv.savedAnswers.compactMap(\.text).joined(separator: " ")) { fixes in
-                phase = .working(iv.storyteller.isSelf ? "Writing your story" : "Writing \(iv.storyteller.name)'s story")
-                c.resume(returning: fixes)
+        if let state = store.writing[id], state.active {
+            switch state {
+            case .working(let step): WritingView(who: iv.storyteller.isSelf ? nil : iv.storyteller.name, step: step)
+            case .checking(let items):
+                NameCheckView(items: items, text: iv.savedAnswers.compactMap(\.text).joined(separator: " ")) { fixes in
+                    store.finishNames(id, fixes: fixes)
+                }
+            case .failed: EmptyView()
             }
-        case .idle, .failed:
-            if let s = iv.story, !s.text.isEmpty {
-                StoryEditor(interviewID: id)
-                Button("Write it again") { if s.edited { confirmRewrite = true } else { Task { await start() } } }
-                    .buttonStyle(SecondaryButtonStyle())
-                if case .failed(let m) = phase { Text(m).foregroundStyle(Theme.danger).font(.callout) }
-            } else {
-                let n = iv.savedAnswers.count
-                Text("\(n) \(n == 1 ? "answer" : "answers") from \(iv.storyteller.isSelf ? "you" : iv.storyteller.name)")
-                    .font(Theme.display(30, relativeTo: .title))
-                    .accessibilityAddTraits(.isHeader)
-                if case .failed(let m) = phase { Text(m).foregroundStyle(Theme.danger).font(.callout) }
-                Button(isFailed ? "Try again" : "Write up the story") { Task { await start() } }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(n == 0)
+        } else if iv.story != nil {
+            StoryEditor(interviewID: id, player: player)
+            if !iv.savedAnswers.isEmpty {
+                Button("Write it again") { confirmRewrite = true }.buttonStyle(SecondaryButtonStyle())
             }
+            if case .failed(let message) = store.writing[id] { Text(message).foregroundStyle(Theme.danger) }
+        } else {
+            let n = iv.savedAnswers.count
+            Text("\(n) \(n == 1 ? "answer" : "answers") from \(iv.storyteller.isSelf ? "you" : iv.storyteller.name)")
+                .font(Theme.display(30)).accessibilityAddTraits(.isHeader)
+            if case .failed(let message) = store.writing[id] { Text(message).foregroundStyle(Theme.danger) }
+            Button("Write up the story") { Task { await start() } }.buttonStyle(PrimaryButtonStyle()).disabled(n == 0)
         }
     }
-
-    private var isFailed: Bool { if case .failed = phase { return true } else { return false } }
 
     private func start() async {
         guard store.consent.canWriteUp else { askConsent = true; return }
         player.stop()
-        phase = .working("Getting ready")
-        do {
-            try await store.writeUp(id, step: { phase = .working($0) }, check: { items in
-                await withCheckedContinuation { c in phase = .checking(items, c) }
-            })
-            phase = .idle
-            UIAccessibility.post(notification: .screenChanged, argument: nil)
-        } catch {
-            phase = .failed((error as? LocalizedError)?.errorDescription ?? "Couldn't write the story. Please try again.")
-        }
+        store.beginWriting(id)
     }
 
     private func shareText(_ iv: Interview, _ s: Story) -> String {
@@ -129,44 +115,38 @@ struct StoryEditor: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dynamicTypeSize) private var textSize
     let interviewID: UUID
+    @ObservedObject var player: AnswerPlayer
 
     var body: some View {
         if let s = store.interview(interviewID)?.story {
             let _ = textSize // redraw the story's font when the text size changes
             let iv = store.interview(interviewID)
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text((iv?.storyteller.name ?? "").uppercased() + " · " + (iv?.startedAt.formatted(.dateTime.day().month(.wide).year()) ?? "").uppercased())
-                        .font(.caption.weight(.bold)).tracking(1)
-                        .foregroundStyle(Block.ink.opacity(0.7))
-                    TextField("Give it a title", text: binding(\.title), axis: .vertical)
-                        .font(Theme.display(36, relativeTo: .largeTitle))
-                        .foregroundStyle(Block.ink)
-                        .accessibilityLabel("Story title")
-                    HStack(alignment: .bottom, spacing: 4) {
-                        if !s.quote.isEmpty {
-                            Text("“\(s.quote)”")
-                                .font(Theme.serifItalic(21, relativeTo: .title3))
-                                .foregroundStyle(Block.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.bottom, 18)
-                                .accessibilityLabel("Quote: \(s.quote)")
-                        }
-                        Spacer(minLength: 0)
-                        if let iv { CastView(cast: iv.storyteller.cast, size: 110).padding(.bottom, -10) }
+                if let iv, let file = iv.photoFile, let photo = UIImage(contentsOfFile: store.dir(iv.id).appendingPathComponent(file).path) {
+                    Image(uiImage: photo).resizable().scaledToFit().accessibilityLabel("Story photo")
+                }
+                Text((iv?.storyteller.name ?? "") + " · " + (iv?.startedAt.formatted(date: .long, time: .omitted) ?? ""))
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                TextField("Give it a title", text: binding(\.title), axis: .vertical)
+                    .font(Theme.display(36)).foregroundStyle(Theme.text).accessibilityLabel("Story title")
+                if !s.quote.isEmpty {
+                    TextField("Quote", text: binding(\.quote), axis: .vertical)
+                        .font(Theme.serifItalic(23)).foregroundStyle(Theme.text)
+                        .padding(.leading, 14)
+                        .overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 3) }
+                        .accessibilityLabel("Story quote")
+                    if let iv, let answer = iv.sourceAnswer(for: s.quote) {
+                        Button(player.playing == answer.id ? "Pause original answer" : "Hear original answer", systemImage: player.playing == answer.id ? "pause.fill" : "play.fill") {
+                            player.toggle(store.audioURL(answer, in: interviewID), id: answer.id)
+                        }.font(.callout)
                     }
                 }
-                .padding([.top, .horizontal], 22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill((iv?.block ?? .honey).color))
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 TextField("", text: binding(\.text), axis: .vertical)
                     .font(Theme.serif(19, relativeTo: .body))
                     .lineSpacing(6)
                     .foregroundStyle(Theme.text)
                     .accessibilityLabel("The story")
                     .accessibilityHint("Double tap to edit")
-                if s.edited { Text("Edited by you.").font(.footnote).foregroundStyle(Theme.muted) }
             }
         }
     }
@@ -190,6 +170,7 @@ struct NameCheckView: View {
     var text: String
     var done: ([NameFix]) -> Void
     @State private var values: [String] = []
+    @State private var dismissed = Set<String>()
     @FocusState private var focused: Int?
 
     var body: some View {
@@ -198,8 +179,14 @@ struct NameCheckView: View {
                 .font(Theme.display(30, relativeTo: .title))
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                if !dismissed.contains(item.id) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(item.label.uppercased()).font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
+                    HStack {
+                        Text(item.label.uppercased()).font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
+                        Spacer()
+                        Button("Keep this spelling") { dismissed.insert(item.id) }.font(.callout)
+                            .accessibilityLabel("Keep \(item.heard)")
+                    }
                     if let c = Names.context(of: item.heard, in: text) {
                         (Text(c.before) + Text(c.word).bold() + Text(c.after))
                             .font(.callout).foregroundStyle(Theme.muted)
@@ -214,8 +201,10 @@ struct NameCheckView: View {
                         .accessibilityLabel("\(item.label) heard as \(item.heard)")
                 }
             }
+            }
             Button("Write the story") {
                 let fixes = items.enumerated().compactMap { i, item -> NameFix? in
+                    guard !dismissed.contains(item.id), i < values.count else { return nil }
                     let to = values[i].split(whereSeparator: \.isWhitespace).joined(separator: " ")
                     return to.isEmpty || to == item.heard ? nil : NameFix(heard: item.heard, to: to)
                 }

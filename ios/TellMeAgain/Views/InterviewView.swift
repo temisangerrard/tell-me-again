@@ -19,8 +19,8 @@ final class InterviewSession: ObservableObject {
         self.id = id
         let iv = store.interview(id)
         plan = QuestionPlan(bank: .shared, rel: iv?.storyteller.rel)
-        for a in iv?.answers ?? [] { if let qid = a.questionID { plan.asked.insert(qid) } }
-        question = plan.next(answered: answerCount)
+        if let person = iv?.storyteller { plan.asked = store.answeredQuestionIDs(for: person) }
+        question = iv.map { store.nextQuestion(for: $0.storyteller) } ?? plan.next(answered: answerCount)
         recorder.onInterrupted = { [weak self] in Task { await self?.stop() } }
     }
 
@@ -120,7 +120,7 @@ private struct InterviewBody: View {
                 VStack(alignment: .leading, spacing: 16) {
                     QuestionBlock(question: session.question, number: session.questionNumber, answered: session.answerCount,
                                   name: name, mine: session.interview?.storyteller.isSelf == true,
-                                  cast: session.interview?.storyteller.cast ?? .gran, talking: recorder.isRecording)
+                                  talking: recorder.isRecording)
                     if let q = session.question, !q.f.isEmpty {
                         DisclosureGroup(isExpanded: $showFollowUps) {
                             VStack(alignment: .leading, spacing: 10) {
@@ -173,15 +173,18 @@ private struct InterviewBody: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(recorder.isRecording)
+        .navigationBarBackButtonHidden(recorder.isRecording || recorder.isStarting || session.saving)
+        .toolbar(recorder.isRecording || recorder.isStarting || session.saving ? .hidden : .visible, for: .tabBar)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            if session.answerCount > 0 {
+                ToolbarItem(placement: .topBarTrailing) {
                 Button("Finish") {
                     path.removeLast()
                     path.append(.story(session.id))
                 }
                 .fontWeight(.semibold)
                 .disabled(recorder.isRecording || session.saving || session.answerCount == 0)
+                }
             }
         }
         .animation(.easeOut(duration: 0.2), value: session.answered)
@@ -239,7 +242,6 @@ struct QuestionBlock: View {
     var answered: Int
     var name: String
     var mine: Bool
-    var cast: Cast
     var talking: Bool
 
     var body: some View {
@@ -257,19 +259,7 @@ struct QuestionBlock: View {
                 .foregroundStyle(Block.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            HStack(alignment: .bottom) {
-                HStack(spacing: 5) {
-                    ForEach(0..<max(answered, 0), id: \.self) { _ in Circle().fill(Block.ink).frame(width: 8, height: 8) }
-                }
-                .accessibilityElement()
-                .accessibilityLabel("\(answered) \(answered == 1 ? "answer" : "answers") so far")
-                .padding(.bottom, 12)
-                Spacer()
-                CastView(cast: cast, size: 104)
-                    .scaleEffect(talking ? 1.06 : 1, anchor: .bottom)
-                    .animation(.spring(response: 0.4, dampingFraction: 0.6), value: talking)
-                    .padding(.bottom, -14)
-            }
+
         }
         .padding([.top, .horizontal], 22)
         .padding(.bottom, 8)

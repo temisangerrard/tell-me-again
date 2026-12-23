@@ -2,7 +2,7 @@ import Foundation
 
 /// Consent to send anything off the phone, as js/privacy.js keeps it: given and withdrawn with a time, tied to a notice version.
 struct Consent: Codable, Equatable {
-    static let version = "2026-12-22"
+    static let version = "2026-12-23"
 
     var transcribe = false
     var write = false
@@ -11,7 +11,7 @@ struct Consent: Codable, Equatable {
     var noticeVersion: String?
 
     /// Write-up needs both: the audio goes to speech-to-text, then the words go to the story writer.
-    var canWriteUp: Bool { transcribe && write }
+    var canWriteUp: Bool { transcribe && write && noticeVersion == Self.version }
 
     mutating func grant(now: Date = Date()) {
         transcribe = true; write = true; givenAt = now; withdrawnAt = nil; noticeVersion = Self.version

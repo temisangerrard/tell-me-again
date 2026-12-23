@@ -10,7 +10,8 @@ struct NewInterviewView: View {
     @State private var chosen: Person?
     @State private var newName = ""
     @State private var newRel = ""
-    @State private var newCast: Cast?
+    @State private var birthYear = ""
+    @State private var grewUp = ""
     @State private var addingNew = false
     @FocusState private var focus: Field?
     enum Field { case me, newName }
@@ -28,11 +29,12 @@ struct NewInterviewView: View {
 
                 if mine {
                     nameField(nil, text: $myName, prompt: "Your name", field: .me)
+                    PersonContextFields(birthYear: $birthYear, grewUp: $grewUp)
                 } else {
                     if !people.isEmpty {
                         VStack(spacing: 10) {
                             ForEach(people) { p in
-                                PersonChoice(name: p.name, detail: QuestionBank.shared.relationLabel(p.rel), selected: chosen?.id == p.id && !addingNew, cast: p.cast) {
+                                PersonChoice(name: p.name, detail: QuestionBank.shared.relationLabel(p.rel), selected: chosen?.id == p.id && !addingNew) {
                                     chosen = p; addingNew = false; focus = nil
                                 }
                             }
@@ -46,12 +48,14 @@ struct NewInterviewView: View {
                             nameField("Their name", text: $newName, prompt: "Mum, Grandpa Joe", field: .newName)
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("They're your").font(.subheadline.weight(.semibold))
-                                FlowChips(options: relations, selected: $newRel)
+                                Picker("Relationship", selection: $newRel) {
+                                    Text("Choose relationship").tag("")
+                                    ForEach(relations) { Text($0.label).tag($0.id) }
+                                }
+                                .pickerStyle(.menu)
+                                .frame(minHeight: 44)
                             }
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Pick a character").font(.subheadline.weight(.semibold))
-                                CastPicker(selected: Binding(get: { newCast ?? .suggested(for: newRel) }, set: { newCast = $0 }))
-                            }
+                            PersonContextFields(birthYear: $birthYear, grewUp: $grewUp)
                         }
                     }
                     if !knowsMe {
@@ -102,7 +106,7 @@ struct NewInterviewView: View {
         if !addingNew { return chosen }
         let n = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty, !newRel.isEmpty else { return nil }
-        return Person(name: n, rel: newRel, avatar: (newCast ?? .suggested(for: newRel)).rawValue)
+        return Person(name: n, rel: newRel, birthYear: Int(birthYear), grewUp: grewUp.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private var ready: Bool { !trimmedMe.isEmpty && (mine || teller != nil) }
@@ -110,6 +114,11 @@ struct NewInterviewView: View {
     private func begin() {
         let id = mine ? store.startOwnInterview(myName: trimmedMe) : teller.flatMap { store.startInterview(teller: $0, myName: trimmedMe) }
         guard let id else { return }
+        if mine, var iv = store.interview(id) {
+            iv.storyteller.birthYear = Int(birthYear)
+            iv.storyteller.grewUp = grewUp
+            store.updatePerson(iv.storyteller)
+        }
         path.removeLast()
         path.append(.interview(id))
     }
@@ -120,7 +129,6 @@ struct PersonChoice: View {
     var detail: String?
     var selected: Bool
     var systemImage: String? = nil
-    var cast: Cast? = nil
     var action: () -> Void
 
     var body: some View {
@@ -130,9 +138,6 @@ struct PersonChoice: View {
                     Image(systemName: systemImage).font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                         .background(Circle().fill(Theme.surface2))
                         .accessibilityHidden(true)
-                } else if let cast {
-                    CastView(cast: cast, size: 64)
-                        .background(Circle().fill(selected ? Color.white.opacity(0.35) : Theme.surface2).padding(4))
                 } else {
                     Initial(name: name)
                 }
@@ -154,75 +159,17 @@ struct PersonChoice: View {
     }
 }
 
-/// Relationship chips that wrap onto new lines.
-struct FlowChips: View {
-    var options: [Relation]
-    @Binding var selected: String
+struct PersonContextFields: View {
+    @Binding var birthYear: String
+    @Binding var grewUp: String
 
     var body: some View {
-        FlowLayout(spacing: 8) {
-            ForEach(options) { r in
-                let on = selected == r.id
-                Button { selected = r.id } label: {
-                    Text(r.label)
-                        .font(.subheadline.weight(on ? .semibold : .regular))
-                        .foregroundStyle(on ? Theme.onAccent : Theme.text)
-                        .padding(.horizontal, 14).frame(minHeight: 40)
-                        .background(Capsule().fill(on ? Theme.accent : Theme.surface2))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Birth year (optional)", text: $birthYear)
+                .keyboardType(.numberPad).onChange(of: birthYear) { _, value in birthYear = String(value.filter(\.isNumber).prefix(4)) }
+            TextField("Where they grew up (optional)", text: $grewUp)
+                .textInputAutocapitalization(.words)
         }
-    }
-}
-
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
-            x += size.width + spacing; row = max(row, size.height); widest = max(widest, x - spacing)
-        }
-        return CGSize(width: min(widest, width), height: y + row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing; row = max(row, size.height)
-        }
-    }
-}
-
-/// The five characters, to choose who stands for a person.
-struct CastPicker: View {
-    @Binding var selected: Cast
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(Cast.allCases) { c in
-                    let on = c == selected
-                    Button { selected = c } label: {
-                        CastView(cast: c, size: 76)
-                            .padding(6)
-                            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Block.honey.color : Theme.surface2))
-                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(on ? Block.ink : .clear, lineWidth: 2))
-                    }
-                    .buttonStyle(PressScale())
-                    .accessibilityLabel(c.label)
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
-                }
-            }
-            .padding(.vertical, 2)
-        }
+        .textFieldStyle(.roundedBorder)
     }
 }

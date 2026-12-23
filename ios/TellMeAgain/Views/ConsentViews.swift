@@ -13,7 +13,7 @@ struct WriteUpConsentSheet: View {
                     Text("Write up the stories?")
                         .font(Theme.display(30, relativeTo: .title))
                         .accessibilityAddTraits(.isHeader)
-                    Text("The audio goes to Cloudflare's speech-to-text service and the words come back. A writing model on Cloudflare then turns the interview into one story, in \(mine ? "your" : "their") own words. Neither of us keeps the audio or the words. Turn it off any time under Family.")
+                    Text("Your audio, interview text and storyteller details go to Cloudflare to transcribe and write one story, then are discarded there. You can turn this off under Family.")
                         .foregroundStyle(Theme.text)
                     Button("Privacy") { showPrivacy = true }
                         .font(.callout.weight(.semibold))

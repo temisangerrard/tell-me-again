@@ -7,6 +7,12 @@ final class Store: ObservableObject {
     @Published var family = Family() { didSet { saveFamily() } }
     @Published var consent = Consent() { didSet { saveFamily() } }
 
+    @Published var writing: [UUID: WritingState] = [:]
+    var writingTasks: [UUID: Task<Void, Never>] = [:]
+    var nameContinuations: [UUID: CheckedContinuation<[NameFix], Never>] = [:]
+    @Published var lastBackup: Date?
+    @Published var backedUpRevisions: [String: String] = [:]
+
     let root: URL
     var api = APIClient()
     private var loading = false
@@ -16,6 +22,11 @@ final class Store: ObservableObject {
         self.root = base
         try? FileManager.default.createDirectory(at: interviewsDir, withIntermediateDirectories: true)
         load()
+        if let data = try? Data(contentsOf: base.appendingPathComponent("backup-date.json")) {
+            if let status = try? JSONDecoder.iso.decode(BackupStatus.self, from: data) {
+                lastBackup = status.date; backedUpRevisions = status.revisions
+            } else { lastBackup = try? JSONDecoder.iso.decode(Date.self, from: data) }
+        }
     }
 
     var interviewsDir: URL { root.appendingPathComponent("interviews", isDirectory: true) }
@@ -28,7 +39,7 @@ final class Store: ObservableObject {
 
     private struct FamilyFile: Codable { var family: Family; var consent: Consent }
 
-    private func load() {
+    func load() {
         loading = true; defer { loading = false }
         if let d = try? Data(contentsOf: root.appendingPathComponent("family.json")), let f = try? JSONDecoder.iso.decode(FamilyFile.self, from: d) {
             family = f.family; consent = f.consent
@@ -45,23 +56,30 @@ final class Store: ObservableObject {
     }
 
     /// Writes the interview to disk at once: an answer is on record from the moment its recording starts.
-    func save(_ iv: Interview) {
+    func save(_ original: Interview) {
+        var iv = original
+        iv.updatedAt = Date()
+        iv.revision = UUID()
         if let i = interviews.firstIndex(where: { $0.id == iv.id }) { interviews[i] = iv } else { interviews.insert(iv, at: 0) }
         try? FileManager.default.createDirectory(at: dir(iv.id), withIntermediateDirectories: true)
         if let d = try? JSONEncoder.iso.encode(iv) { try? d.write(to: dir(iv.id).appendingPathComponent("interview.json"), options: .atomic) }
     }
 
     func delete(_ id: Interview.ID) {
+        cancelWriting(id)
         try? FileManager.default.removeItem(at: dir(id))
         interviews.removeAll { $0.id == id }
     }
 
     func deleteEverything() {
+        for id in Array(writing.keys) { cancelWriting(id) }
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.createDirectory(at: interviewsDir, withIntermediateDirectories: true)
         interviews = []
         family = Family()
         consent = Consent()
+        lastBackup = nil
+        backedUpRevisions = [:]
     }
 
     // MARK: Recovery
@@ -90,7 +108,7 @@ final class Store: ObservableObject {
             }
             save(iv)
         }
-        for iv in interviews where iv.answers.isEmpty { delete(iv.id) } // started, but nothing was ever recorded
+        for iv in interviews where iv.answers.isEmpty && iv.story == nil { delete(iv.id) } // started, but nothing was ever recorded
         return saved
     }
 
@@ -128,11 +146,14 @@ final class Store: ObservableObject {
     /// `check` shows the names screen and returns the fixes; `step` reports progress in words.
     func writeUp(_ id: Interview.ID, step: (String) -> Void, check: ([NameCheck]) async -> [NameFix]) async throws {
         guard var iv = interview(id) else { return }
+        try ensureWritingAllowed(id)
         let names = Names.list(family: family, storyteller: iv.storyteller)
         let todo = iv.savedAnswers.filter { $0.text == nil }
         for (n, a) in todo.enumerated() {
             step(todo.count > 1 ? "Listening to answer \(n + 1) of \(todo.count)" : "Listening to the answer")
+            try ensureWritingAllowed(id)
             let text = try await api.transcribe(audio: audioURL(a, in: id), names: names)
+            try ensureWritingAllowed(id)
             if let i = iv.answers.firstIndex(where: { $0.id == a.id }) {
                 iv.answers[i].text = text; iv.answers[i].textSource = .ai
                 save(iv)
@@ -141,10 +162,14 @@ final class Store: ObservableObject {
         guard iv.hasWords else { throw WriteUpError.nothingHeard }
 
         step("Looking for names")
-        let found = (try? await api.findNames(StoryRequest(interview: iv, family: family))) ?? [] // no names check offline; the story is still written
-        if !found.isEmpty {
-            let fixes = await check(found)
+        try ensureWritingAllowed(id)
+        let found = try await api.findNames(StoryRequest(interview: iv, family: family))
+        try ensureWritingAllowed(id)
+        let doubtful = Names.reviewCandidates(found, text: iv.qa.map(\.a).joined(separator: " "), known: names)
+        if !doubtful.isEmpty {
+            let fixes = await check(doubtful)
             if !fixes.isEmpty {
+                try ensureWritingAllowed(id)
                 iv = applying(fixes, to: iv)
                 save(iv)
                 family.hints = Names.addingFixes(fixes, to: family.hints)
@@ -152,7 +177,9 @@ final class Store: ObservableObject {
         }
 
         step(iv.storyteller.isSelf ? "Writing your story" : "Writing \(iv.storyteller.name)'s story")
+        try ensureWritingAllowed(id)
         let reply = try await api.writeStory(StoryRequest(interview: iv, family: family))
+        try ensureWritingAllowed(id)
         guard !reply.story.isEmpty else { throw WriteUpError.tooLittle }
         iv.story = Story(title: reply.title.isEmpty ? (iv.savedAnswers.first?.question ?? "") : reply.title, text: reply.story, quote: reply.quote ?? "")
         save(iv)

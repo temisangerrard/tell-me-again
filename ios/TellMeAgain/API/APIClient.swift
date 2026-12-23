@@ -16,7 +16,8 @@ struct StoryRequest: Encodable, Equatable {
         who = s.name
         rel = s.isSelf ? "" : s.rel
         asker = s.isSelf ? "" : family.myName
-        roots = String(family.roots.prefix(160))
+        roots = String(([s.birthYear.map { "Born in \($0)." } ?? "", s.grewUp.map { "Grew up in \($0)." } ?? "", family.roots]
+            .filter { !$0.isEmpty }.joined(separator: " ")).prefix(160))
         names = Names.list(family: family, storyteller: s)
         qa = interview.qa
     }

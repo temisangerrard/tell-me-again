@@ -5,6 +5,7 @@ struct NameCheck: Codable, Hashable, Identifiable {
     var heard: String
     var kind: String
     var guess: String
+    var doubt: Bool?
     var id: String { heard.lowercased() }
 
     var label: String {
@@ -38,6 +39,18 @@ enum Names {
             out = t
         }
         return out
+    }
+
+    /// The API already curates doubtful words; omit known spellings and any explicitly confident no-change item.
+    static func reviewCandidates(_ items: [NameCheck], text: String, known: String) -> [NameCheck] {
+        let normalize: (String) -> String = { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased().precomposedStringWithCanonicalMapping }
+        let have = Set(known.split(separator: ",").map { normalize(String($0)) })
+        var seen = Set<String>()
+        return items.filter { item in
+            let word = normalize(item.heard)
+            return !word.isEmpty && !have.contains(word) && seen.insert(word).inserted &&
+                context(of: item.heard, in: text) != nil && (item.doubt != false || normalize(item.guess) != word)
+        }
     }
 
     /// Matches `heard` as a whole word or phrase, any case, any run of spaces between its words.
@@ -78,6 +91,6 @@ enum Names {
         let add = fixes.map(\.to).filter { to in !have.contains { $0.lowercased() == to.lowercased() } }
         var seen = Set<String>()
         let merged = (add + have).filter { seen.insert($0.lowercased()).inserted }
-        return String(merged.joined(separator: ", ").prefix(300))
+        return merged.joined(separator: ", ")
     }
 }

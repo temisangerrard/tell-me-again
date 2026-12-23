@@ -130,6 +130,7 @@ struct StoreTests {
 
     @Test func writeUpTranscribesChecksNamesThenWrites() async throws {
         let s = tempStore()
+        s.consent.grant()
         let stub = Stub { _ in (500, Data()) }; s.api = stub.client
         s.family.myName = "Temi"
         var iv = Interview(storyteller: Person(name: "Mum", rel: "parent"), asker: "Temi")
@@ -166,6 +167,7 @@ struct StoreTests {
 
     @Test func writeUpWithNoSpeechSaysSo() async throws {
         let s = tempStore()
+        s.consent.grant()
         let stub = Stub { _ in (500, Data()) }; s.api = stub.client
         var iv = Interview(storyteller: Person(name: "Mum", rel: "parent"), asker: "Temi")
         let a = Answer(question: "Q", state: .saved)

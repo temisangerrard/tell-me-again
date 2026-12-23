@@ -6,7 +6,9 @@ struct Person: Codable, Hashable, Identifiable {
     var name: String
     var rel: String
     /// Which of the cast stands for them (gran, mum, dad, aunty, kid); nil until chosen.
-    var avatar: String? = nil
+    var birthYear: Int?
+    var grewUp: String?
+    var avatar: String? = nil // decoded for older files; no longer shown
 
     var isSelf: Bool { rel == "self" }
 }
@@ -49,6 +51,9 @@ struct Interview: Codable, Hashable, Identifiable {
     var story: Story?
     /// The storyteller agreed to be recorded (asked at the first tap of Record).
     var allowed: Bool?
+    var photoFile: String?
+    var updatedAt: Date?
+    var revision: UUID?
 
     var savedAnswers: [Answer] { answers.filter { $0.state == .saved } }
 
@@ -61,6 +66,15 @@ struct Interview: Codable, Hashable, Identifiable {
     }
 
     var hasWords: Bool { !qa.isEmpty }
+
+    /// Offer source audio only for a verbatim passage with one unambiguous original answer.
+    func sourceAnswer(for passage: String) -> Answer? {
+        let clean: (String) -> String = { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
+        let needle = clean(passage)
+        guard needle.split(separator: " ").count >= 4 else { return nil }
+        let matches = savedAnswers.filter { clean($0.text ?? "").contains(needle) }
+        return matches.count == 1 ? matches.first : nil
+    }
 
     /// What to call it in a list: the story's title once written, otherwise the first question.
     var displayTitle: String {
@@ -83,4 +97,5 @@ struct Family: Codable, Hashable {
     var hints = ""
     /// Where the family comes from, in their own words.
     var roots = ""
+    var bookTitle: String?
 }
