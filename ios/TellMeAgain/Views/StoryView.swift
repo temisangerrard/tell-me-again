@@ -21,7 +21,9 @@ struct StoryView: View {
         if let iv = store.interview(id) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Kicker(text: "\(iv.storyteller.name) · \(iv.startedAt.formatted(date: .long, time: .omitted))")
+                    if (iv.story?.text ?? "").isEmpty {
+                        Kicker(text: "\(iv.storyteller.name) · \(iv.startedAt.formatted(date: .long, time: .omitted))")
+                    }
                     content(iv)
                     InterviewLog(interview: iv, player: player)
                 }
@@ -41,7 +43,7 @@ struct StoryView: View {
                 }
             }
             .sheet(isPresented: $askConsent) {
-                WriteUpConsentSheet { yes in
+                WriteUpConsentSheet(mine: iv.storyteller.isSelf) { yes in
                     askConsent = false
                     if yes { store.consent.grant(); Task { await start() } }
                 }
@@ -59,10 +61,10 @@ struct StoryView: View {
     private func content(_ iv: Interview) -> some View {
         switch phase {
         case .working(let step):
-            WritingView(who: iv.storyteller.name, step: step)
+            WritingView(who: iv.storyteller.isSelf ? nil : iv.storyteller.name, step: step)
         case .checking(let items, let c):
             NameCheckView(items: items, text: iv.savedAnswers.compactMap(\.text).joined(separator: " ")) { fixes in
-                phase = .working("Writing \(iv.storyteller.name)'s story")
+                phase = .working(iv.storyteller.isSelf ? "Writing your story" : "Writing \(iv.storyteller.name)'s story")
                 c.resume(returning: fixes)
             }
         case .idle, .failed:
@@ -73,7 +75,7 @@ struct StoryView: View {
                 if case .failed(let m) = phase { Text(m).foregroundStyle(Theme.danger).font(.callout) }
             } else {
                 let n = iv.savedAnswers.count
-                Text("\(n) \(n == 1 ? "answer" : "answers") from \(iv.storyteller.name)")
+                Text("\(n) \(n == 1 ? "answer" : "answers") from \(iv.storyteller.isSelf ? "you" : iv.storyteller.name)")
                     .font(Theme.display(30, relativeTo: .title))
                     .accessibilityAddTraits(.isHeader)
                 if case .failed(let m) = phase { Text(m).foregroundStyle(Theme.danger).font(.callout) }
@@ -107,12 +109,12 @@ struct StoryView: View {
 }
 
 struct WritingView: View {
-    var who: String
+    var who: String?
     var step: String
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ProgressView().tint(Theme.accent).controlSize(.large)
-            Text("Writing up \(who)'s story").font(Theme.display(28, relativeTo: .title))
+            Text(who.map { "Writing up \($0)'s story" } ?? "Writing up your story").font(Theme.display(28, relativeTo: .title))
             Text(step).foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -131,19 +133,33 @@ struct StoryEditor: View {
     var body: some View {
         if let s = store.interview(interviewID)?.story {
             let _ = textSize // redraw the story's font when the text size changes
-            VStack(alignment: .leading, spacing: 18) {
-                TextField("Give it a title", text: binding(\.title), axis: .vertical)
-                    .font(Theme.display(34, relativeTo: .largeTitle))
-                    .foregroundStyle(Theme.text)
-                    .accessibilityLabel("Story title")
-                if !s.quote.isEmpty {
-                    Text("“\(s.quote)”")
-                        .font(Theme.serifItalic(24, relativeTo: .title2))
-                        .foregroundStyle(Theme.text)
-                        .padding(.leading, 14)
-                        .overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 3) }
-                        .accessibilityLabel("Quote: \(s.quote)")
+            let iv = store.interview(interviewID)
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text((iv?.storyteller.name ?? "").uppercased() + " · " + (iv?.startedAt.formatted(.dateTime.day().month(.wide).year()) ?? "").uppercased())
+                        .font(.caption.weight(.bold)).tracking(1)
+                        .foregroundStyle(Block.ink.opacity(0.7))
+                    TextField("Give it a title", text: binding(\.title), axis: .vertical)
+                        .font(Theme.display(36, relativeTo: .largeTitle))
+                        .foregroundStyle(Block.ink)
+                        .accessibilityLabel("Story title")
+                    HStack(alignment: .bottom, spacing: 4) {
+                        if !s.quote.isEmpty {
+                            Text("“\(s.quote)”")
+                                .font(Theme.serifItalic(21, relativeTo: .title3))
+                                .foregroundStyle(Block.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.bottom, 18)
+                                .accessibilityLabel("Quote: \(s.quote)")
+                        }
+                        Spacer(minLength: 0)
+                        if let iv { CastView(cast: iv.storyteller.cast, size: 110).padding(.bottom, -10) }
+                    }
                 }
+                .padding([.top, .horizontal], 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill((iv?.block ?? .honey).color))
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 TextField("", text: binding(\.text), axis: .vertical)
                     .font(Theme.serif(19, relativeTo: .body))
                     .lineSpacing(6)

@@ -100,6 +100,28 @@ final class Store: ObservableObject {
         if let i = family.people.firstIndex(where: { $0.id == p.id }) { family.people[i] = p } else { family.people.append(p) }
     }
 
+    /// Starts an interview where you tell your own stories. Nil without a name.
+    @discardableResult
+    func startOwnInterview(myName: String) -> UUID? {
+        let name = myName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        var me = family.people.first(where: \.isSelf) ?? Person(name: name, rel: "self")
+        me.name = name
+        return startInterview(teller: me, myName: name)
+    }
+
+    /// Starts an interview with `teller`, asked by you. Nil without your name.
+    @discardableResult
+    func startInterview(teller: Person, myName: String) -> UUID? {
+        let name = myName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        family.myName = name
+        upsertPerson(teller)
+        let iv = Interview(storyteller: teller, asker: teller.isSelf ? "" : name)
+        save(iv)
+        return iv.id
+    }
+
     // MARK: Write-up
 
     /// The web app's write-up (js/interview-story.js): write out each answer, let the asker fix the names, then write one story.
@@ -129,7 +151,7 @@ final class Store: ObservableObject {
             }
         }
 
-        step("Writing \(iv.storyteller.name)'s story")
+        step(iv.storyteller.isSelf ? "Writing your story" : "Writing \(iv.storyteller.name)'s story")
         let reply = try await api.writeStory(StoryRequest(interview: iv, family: family))
         guard !reply.story.isEmpty else { throw WriteUpError.tooLittle }
         iv.story = Story(title: reply.title.isEmpty ? (iv.savedAnswers.first?.question ?? "") : reply.title, text: reply.story, quote: reply.quote ?? "")

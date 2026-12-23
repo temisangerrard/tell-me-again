@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Asked once, plainly, before any audio or words leave the phone (js/privacy.js `askTxConsent`).
 struct WriteUpConsentSheet: View {
+    var mine = false
     var answer: (Bool) -> Void
     @State private var showPrivacy = false
 
@@ -12,7 +13,7 @@ struct WriteUpConsentSheet: View {
                     Text("Write up the stories?")
                         .font(Theme.display(30, relativeTo: .title))
                         .accessibilityAddTraits(.isHeader)
-                    Text("The audio goes to Cloudflare's speech-to-text service and the words come back. A writing model on Cloudflare then turns the interview into one story, in their own words. Neither of us keeps the audio or the words. Turn it off any time under Family.")
+                    Text("The audio goes to Cloudflare's speech-to-text service and the words come back. A writing model on Cloudflare then turns the interview into one story, in \(mine ? "your" : "their") own words. Neither of us keeps the audio or the words. Turn it off any time under Family.")
                         .foregroundStyle(Theme.text)
                     Button("Privacy") { showPrivacy = true }
                         .font(.callout.weight(.semibold))

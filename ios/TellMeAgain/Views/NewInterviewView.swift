@@ -1,73 +1,63 @@
 import SwiftUI
 
-/// Choose who is telling: someone already in the family, yourself, or someone new.
+/// Before the first question: your name if it isn't known, and, when you're asking someone, who they are.
 struct NewInterviewView: View {
     @EnvironmentObject private var store: Store
     @Binding var path: [Route]
+    let mine: Bool
 
     @State private var myName = ""
     @State private var chosen: Person?
     @State private var newName = ""
     @State private var newRel = ""
+    @State private var newCast: Cast?
     @State private var addingNew = false
-    @State private var askPermission = false
-    @State private var error: String?
     @FocusState private var focus: Field?
     enum Field { case me, newName }
 
     private var relations: [Relation] { QuestionBank.shared.relations.filter { $0.id != "self" } }
+    private var people: [Person] { store.family.people.filter { !$0.isSelf } }
+    private var knowsMe: Bool { !store.family.myName.isEmpty }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Who's telling?")
+                Text(mine ? "What's your first name?" : "Who are you asking?")
                     .font(Theme.display(34, relativeTo: .largeTitle))
                     .accessibilityAddTraits(.isHeader)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Your first name").font(.subheadline.weight(.semibold))
-                    TextField("", text: $myName, prompt: Text("Your name"))
-                        .font(.title2.weight(.semibold))
-                        .textContentType(.givenName)
-                        .submitLabel(.done)
-                        .focused($focus, equals: .me)
-                        .padding(.vertical, 8)
-                        .overlay(alignment: .bottom) { Rectangle().fill(focus == .me ? Theme.accent : Theme.line).frame(height: 2) }
-                }
-
-                VStack(spacing: 10) {
-                    ForEach(store.family.people.filter { !$0.isSelf }) { p in
-                        PersonChoice(name: p.name, detail: QuestionBank.shared.relationLabel(p.rel), selected: chosen?.id == p.id && !addingNew) {
-                            chosen = p; addingNew = false
+                if mine {
+                    nameField(nil, text: $myName, prompt: "Your name", field: .me)
+                } else {
+                    if !people.isEmpty {
+                        VStack(spacing: 10) {
+                            ForEach(people) { p in
+                                PersonChoice(name: p.name, detail: QuestionBank.shared.relationLabel(p.rel), selected: chosen?.id == p.id && !addingNew, cast: p.cast) {
+                                    chosen = p; addingNew = false; focus = nil
+                                }
+                            }
+                            PersonChoice(name: "Someone new", detail: nil, selected: addingNew, systemImage: "plus") {
+                                addingNew = true; chosen = nil; focus = .newName
+                            }
                         }
                     }
-                    PersonChoice(name: myName.isEmpty ? "Me" : "Me, \(myName)", detail: nil, selected: chosen?.isSelf == true && !addingNew) {
-                        chosen = store.family.people.first(where: \.isSelf) ?? Person(name: myName, rel: "self"); addingNew = false
-                    }
-                    PersonChoice(name: "Someone new", detail: nil, selected: addingNew, systemImage: "plus") {
-                        addingNew = true; chosen = nil; focus = .newName
-                    }
-                }
-
-                if addingNew {
-                    VStack(alignment: .leading, spacing: 16) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Their name").font(.subheadline.weight(.semibold))
-                            TextField("", text: $newName, prompt: Text("Mum, Grandpa Joe"))
-                                .font(.title2.weight(.semibold))
-                                .textInputAutocapitalization(.words)
-                                .focused($focus, equals: .newName)
-                                .padding(.vertical, 8)
-                                .overlay(alignment: .bottom) { Rectangle().fill(focus == .newName ? Theme.accent : Theme.line).frame(height: 2) }
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("They are your").font(.subheadline.weight(.semibold))
-                            FlowChips(options: relations, selected: $newRel)
+                    if addingNew {
+                        VStack(alignment: .leading, spacing: 20) {
+                            nameField("Their name", text: $newName, prompt: "Mum, Grandpa Joe", field: .newName)
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("They're your").font(.subheadline.weight(.semibold))
+                                FlowChips(options: relations, selected: $newRel)
+                            }
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Pick a character").font(.subheadline.weight(.semibold))
+                                CastPicker(selected: Binding(get: { newCast ?? .suggested(for: newRel) }, set: { newCast = $0 }))
+                            }
                         }
                     }
+                    if !knowsMe {
+                        nameField("Your first name", text: $myName, prompt: "Your name", field: .me)
+                    }
                 }
-
-                if let error { Text(error).foregroundStyle(Theme.danger).font(.callout) }
             }
             .padding(20)
             .frame(maxWidth: 560, alignment: .leading)
@@ -77,46 +67,51 @@ struct NewInterviewView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
-            Button("Start") { askPermission = true }
+            Button(mine ? "Start" : (teller.map { "Ask \($0.name)" } ?? "Start")) { begin() }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!ready)
                 .padding(.horizontal, 20).padding(.vertical, 12)
                 .frame(maxWidth: 560).frame(maxWidth: .infinity)
                 .background(Theme.bg)
         }
-        .sheet(isPresented: $askPermission) {
-            RecordingPermissionSheet { allowed in
-                askPermission = false
-                if allowed { Task { await begin() } }
-            }
+        .onAppear {
+            myName = store.family.myName
+            addingNew = people.isEmpty
+            if mine || people.isEmpty { focus = mine ? .me : .newName }
         }
-        .onAppear { myName = store.family.myName }
+    }
+
+    private func nameField(_ label: String?, text: Binding<String>, prompt: String, field: Field) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let label { Text(label).font(.subheadline.weight(.semibold)) }
+            TextField("", text: text, prompt: Text(prompt))
+                .font(.title2.weight(.semibold))
+                .textContentType(field == .me ? .givenName : .name)
+                .textInputAutocapitalization(.words)
+                .submitLabel(.done)
+                .focused($focus, equals: field)
+                .padding(.vertical, 8)
+                .overlay(alignment: .bottom) { Rectangle().fill(focus == field ? Theme.accent : Theme.line).frame(height: 2) }
+                .accessibilityLabel(label ?? "Your first name")
+        }
     }
 
     private var trimmedMe: String { myName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var trimmedNew: String { newName.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var ready: Bool {
-        guard !trimmedMe.isEmpty else { return false }
-        if addingNew { return !trimmedNew.isEmpty && !newRel.isEmpty }
-        return chosen != nil
+    private var teller: Person? {
+        if !addingNew { return chosen }
+        let n = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, !newRel.isEmpty else { return nil }
+        return Person(name: n, rel: newRel, avatar: (newCast ?? .suggested(for: newRel)).rawValue)
     }
 
-    private func begin() async {
-        guard await Recorder.requestPermission() else { error = RecorderError.noPermission.errorDescription; return }
-        store.family.myName = trimmedMe
-        var teller: Person
-        if addingNew {
-            teller = Person(name: trimmedNew, rel: newRel)
-        } else if var p = chosen {
-            if p.isSelf { p.name = trimmedMe }
-            teller = p
-        } else { return }
-        store.upsertPerson(teller)
-        let iv = Interview(storyteller: teller, asker: teller.isSelf ? "" : trimmedMe)
-        store.save(iv)
+    private var ready: Bool { !trimmedMe.isEmpty && (mine || teller != nil) }
+
+    private func begin() {
+        let id = mine ? store.startOwnInterview(myName: trimmedMe) : teller.flatMap { store.startInterview(teller: $0, myName: trimmedMe) }
+        guard let id else { return }
         path.removeLast()
-        path.append(.interview(iv.id))
+        path.append(.interview(id))
     }
 }
 
@@ -125,6 +120,7 @@ struct PersonChoice: View {
     var detail: String?
     var selected: Bool
     var systemImage: String? = nil
+    var cast: Cast? = nil
     var action: () -> Void
 
     var body: some View {
@@ -134,6 +130,9 @@ struct PersonChoice: View {
                     Image(systemName: systemImage).font(.title3.weight(.semibold)).frame(width: 44, height: 44)
                         .background(Circle().fill(Theme.surface2))
                         .accessibilityHidden(true)
+                } else if let cast {
+                    CastView(cast: cast, size: 64)
+                        .background(Circle().fill(selected ? Color.white.opacity(0.35) : Theme.surface2).padding(4))
                 } else {
                     Initial(name: name)
                 }
@@ -199,6 +198,31 @@ struct FlowLayout: Layout {
             if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing; row = max(row, size.height)
+        }
+    }
+}
+
+/// The five characters, to choose who stands for a person.
+struct CastPicker: View {
+    @Binding var selected: Cast
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Cast.allCases) { c in
+                    let on = c == selected
+                    Button { selected = c } label: {
+                        CastView(cast: c, size: 76)
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(on ? Block.honey.color : Theme.surface2))
+                            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(on ? Block.ink : .clear, lineWidth: 2))
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityLabel(c.label)
+                    .accessibilityAddTraits(on ? [.isSelected] : [])
+                }
+            }
+            .padding(.vertical, 2)
         }
     }
 }

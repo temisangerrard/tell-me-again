@@ -88,6 +88,25 @@ struct ConsentTests {
 struct StoreTests {
     func tempStore() -> Store { Store(root: FileManager.default.temporaryDirectory.appendingPathComponent("tma-" + UUID().uuidString)) }
 
+    @Test func tellingYourOwnStoriesKeepsOnePersonForYou() throws {
+        let s = tempStore()
+        let a = try #require(s.startOwnInterview(myName: " Temi "))
+        let b = try #require(s.startOwnInterview(myName: "Temi"))
+        #expect(s.family.myName == "Temi")
+        #expect(s.family.people.filter(\.isSelf).count == 1)
+        #expect(s.interview(a)?.asker == "" && s.interview(b)?.storyteller.name == "Temi")
+        #expect(s.interview(a)?.allowed != true)
+    }
+
+    @Test func askingSomeoneKeepsThemAndYourName() throws {
+        let s = tempStore()
+        let mum = Person(name: "Mum", rel: "parent", avatar: "mum")
+        let id = try #require(s.startInterview(teller: mum, myName: "Temi"))
+        #expect(s.interview(id)?.asker == "Temi")
+        #expect(s.family.people == [mum])
+        #expect(s.startInterview(teller: mum, myName: "  ") == nil)
+    }
+
     @Test func interviewsAndFamilySurviveARestart() throws {
         let s = tempStore()
         s.family.myName = "Temi"

@@ -5,6 +5,8 @@ struct Person: Codable, Hashable, Identifiable {
     var id = UUID()
     var name: String
     var rel: String
+    /// Which of the cast stands for them (gran, mum, dad, aunty, kid); nil until chosen.
+    var avatar: String? = nil
 
     var isSelf: Bool { rel == "self" }
 }
@@ -45,6 +47,8 @@ struct Interview: Codable, Hashable, Identifiable {
     var startedAt = Date()
     var answers: [Answer] = []
     var story: Story?
+    /// The storyteller agreed to be recorded (asked at the first tap of Record).
+    var allowed: Bool?
 
     var savedAnswers: [Answer] { answers.filter { $0.state == .saved } }
 

@@ -28,6 +28,15 @@ final class InterviewSession: ObservableObject {
     var answerCount: Int { interview?.savedAnswers.count ?? 0 }
     var questionNumber: Int { answerCount + (answered ? 0 : 1) }
 
+    var allowed: Bool { interview?.allowed == true }
+
+    /// The storyteller agreed on the permission sheet and the phone let the app use the mic.
+    func allow() async -> Bool {
+        guard await Recorder.requestPermission() else { error = RecorderError.noPermission.errorDescription; return false }
+        if var iv = interview { iv.allowed = true; store.save(iv) }
+        return true
+    }
+
     func toggle() async {
         if recorder.isRecording { await stop() } else if !recorder.isStarting { await start() }
     }
@@ -102,36 +111,37 @@ private struct InterviewBody: View {
     @ObservedObject var recorder: Recorder
     @Binding var path: [Route]
     @State private var showFollowUps = false
+    @State private var askPermission = false
 
     var body: some View {
         let name = session.interview?.storyteller.name ?? ""
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Kicker(text: "Question \(session.questionNumber) · \(name)")
-                    if let q = session.question {
-                        Text(q.q)
-                            .font(Theme.display(30, relativeTo: .title))
-                            .foregroundStyle(Theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        if !q.f.isEmpty {
-                            DisclosureGroup("Follow-ups", isExpanded: $showFollowUps) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(q.f, id: \.self) { Text($0).foregroundStyle(Theme.text) }
+                    QuestionBlock(question: session.question, number: session.questionNumber, answered: session.answerCount,
+                                  name: name, mine: session.interview?.storyteller.isSelf == true,
+                                  cast: session.interview?.storyteller.cast ?? .gran, talking: recorder.isRecording)
+                    if let q = session.question, !q.f.isEmpty {
+                        DisclosureGroup(isExpanded: $showFollowUps) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(q.f, id: \.self) { f in
+                                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                        Circle().fill(Theme.accent).frame(width: 6, height: 6).offset(y: -2).accessibilityHidden(true)
+                                        Text(f).font(.body).foregroundStyle(Theme.text)
+                                    }
                                 }
-                                .padding(.top, 8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(Theme.muted)
+                            .padding(.top, 10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        } label: {
+                            Text(session.interview?.storyteller.isSelf == true ? "If you get stuck" : "If they go quiet").font(.callout.weight(.semibold)).foregroundStyle(Theme.text)
                         }
-                    } else {
-                        Text("That's every question for \(name).")
-                            .font(Theme.display(30, relativeTo: .title))
+                        .padding(16)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.surface2))
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
                 .frame(maxWidth: 560, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
@@ -143,7 +153,7 @@ private struct InterviewBody: View {
                     .foregroundStyle(recorder.isRecording ? Theme.text : Theme.muted)
                     .accessibilityHidden(true)
                 RecordButton(isRecording: recorder.isRecording, level: recorder.level, elapsed: recorder.elapsed) {
-                    Task { await session.toggle() }
+                    if session.allowed || recorder.isRecording { Task { await session.toggle() } } else { askPermission = true }
                 }
                 .disabled(session.saving || recorder.isStarting || (session.question == nil && !recorder.isRecording))
 
@@ -175,6 +185,12 @@ private struct InterviewBody: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: session.answered)
+        .sheet(isPresented: $askPermission) {
+            RecordingPermissionSheet { yes in
+                askPermission = false
+                if yes { Task { if await session.allow() { await session.toggle() } } }
+            }
+        }
     }
 
     private var statusText: String {
@@ -213,5 +229,53 @@ struct RecordButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(isRecording ? "Stop recording" : "Record the answer")
         .accessibilityValue(isRecording ? "Recording, \(Int(elapsed)) seconds" : "")
+    }
+}
+
+/// The question on its chapter's colour, with the storyteller's character in the corner.
+struct QuestionBlock: View {
+    var question: Question?
+    var number: Int
+    var answered: Int
+    var name: String
+    var mine: Bool
+    var cast: Cast
+    var talking: Bool
+
+    var body: some View {
+        let block = question.map { Block.forChapter($0.c) } ?? .honey
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text(mine ? (question.map { QuestionBank.shared.chapterLabel($0.c) } ?? "") : "Ask \(name)")
+                    .font(.caption.weight(.bold)).tracking(1).textCase(.uppercase)
+                Spacer()
+                Text("Question \(number)").font(.caption.weight(.bold)).tracking(1).textCase(.uppercase)
+            }
+            .foregroundStyle(Block.ink.opacity(0.7))
+            Text(question?.q ?? (mine ? "That's every question." : "That's every question for \(name)."))
+                .font(Theme.display(31, relativeTo: .title))
+                .foregroundStyle(Block.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .bottom) {
+                HStack(spacing: 5) {
+                    ForEach(0..<max(answered, 0), id: \.self) { _ in Circle().fill(Block.ink).frame(width: 8, height: 8) }
+                }
+                .accessibilityElement()
+                .accessibilityLabel("\(answered) \(answered == 1 ? "answer" : "answers") so far")
+                .padding(.bottom, 12)
+                Spacer()
+                CastView(cast: cast, size: 104)
+                    .scaleEffect(talking ? 1.06 : 1, anchor: .bottom)
+                    .animation(.spring(response: 0.4, dampingFraction: 0.6), value: talking)
+                    .padding(.bottom, -14)
+            }
+        }
+        .padding([.top, .horizontal], 22)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(block.color))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .animation(.easeInOut(duration: 0.25), value: question?.id)
     }
 }
