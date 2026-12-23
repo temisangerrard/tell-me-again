@@ -47,3 +47,24 @@ test("a reload keeps the tab you were on", () => withApp((w, d) => {
   w.eval('tabNow = "sit"; navRestore(); render()');
   assert.equal(d.querySelector('[data-t="make"]').getAttribute("aria-selected"), "true");
 }));
+
+test("the games are gone: three tabs, no game code, and no room or call endpoints on the server", async () => {
+  await withApp(async (w, d) => {
+    family(w);
+    assert.deepEqual([...d.querySelectorAll(".tabbtn")].map((b) => b.dataset.t), ["sit", "make", "family"]);
+    for (const g of ["renderPlay", "playBot", "mountRoom", "guestScreen", "callDock", "recordWin", "totalWins", "Engines"]) assert.equal(w.eval(`typeof ${g}`), "undefined", g);
+    assert.doesNotMatch(d.body.textContent, /Ludo|Ayo|Whot|Games won|Game sounds/);
+    assert.doesNotMatch(d.querySelector(".rhead").textContent, /Season one/);
+  });
+  const { readFileSync } = await import("node:fs");
+  const worker = readFileSync(new URL("../src/worker.js", import.meta.url), "utf8"), cfg = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  assert.doesNotMatch(worker, /\/api\/rooms|\/api\/ice|ROOMS\./);
+  assert.match(cfg, /"deleted_classes": \["Room"\]/, "the room class is retired with a migration, not just dropped");
+});
+
+test("styles the Family switches and error text used to borrow from the game stylesheets are still loaded", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = [...html.matchAll(/href="(css\/[^"]+\.css)"/g)].map((m) => readFileSync(new URL(`../${m[1]}`, import.meta.url), "utf8")).join("\n");
+  for (const sel of [/^\.rule \{/m, /^\.tg \{/m, /^\.tg\[aria-checked=true\]::after/m, /^\.err \{/m]) assert.match(css, sel);
+});

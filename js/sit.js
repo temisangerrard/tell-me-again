@@ -108,8 +108,7 @@ function renderSitting(box, msg) {
   const n = S.sittings.length, st = streak(), f = famName(S.name);
   const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = solo ? "Start talking" : "Start the interview";
   const back = $(`<button class="btn gback" type="button">‹ Family</button>`);
-  back.onclick = () => { if (live || (activeCall && activeCall.mode() !== "idle")) return; sitting = null; pinnedQ = null; renderSit(box); };
-  back.hidden = !!(activeCall && activeCall.mode() !== "idle"); // hang up first
+  back.onclick = () => { if (live) return; sitting = null; pinnedQ = null; renderSit(box); };
   box.replaceChildren(back, $(`<h1 class="title">Sitting ${n + 1}</h1>`),
     $(`<div class="smeta"><p>The ${esc(f)} family · Season one${n ? ` · ${n} of ${SEASON} done${st > 1 ? `, ${st} weeks running` : ""}` : ""}</p>
       <div class="ticks" role="img" aria-label="${Math.min(n, SEASON)} of ${SEASON} sittings done">${[...Array(SEASON)].map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>`));
@@ -142,13 +141,8 @@ function renderSitting(box, msg) {
   const setLive = (on) => { seatEls[1].classList.toggle("speaking", on); role.textContent = on ? "Speaking" : ROLES[1]; rec.textContent = on ? "Stop" : START; skip.disabled = on || !q; };
   if (live) { setLive(true); rs.textContent = "Recording…"; }
   // While a call is live, Record goes through the call (both voices) and the current question is pushed to the other phone.
-  onClipSaved = () => { if (box.isConnected && !box.hidden) renderSit(box); };
-  onCallSkip = () => { if (!skip.disabled) skip.click(); };
-  onCallChange = () => { if (!rec.isConnected) return; back.hidden = !!(activeCall && activeCall.mode() !== "idle"); const c = activeCall && activeCall.live(); if (c) { activeCall.setQuestion(q ? q.q : null); const on = activeCall.recording(); rec.textContent = on ? "Finish and save" : START; skip.disabled = on || !q; } };
-  if (activeCall && activeCall.live()) { activeCall.setQuestion(q ? q.q : null); onCallChange(); }
   rec.onclick = async () => {
     if (live) { live.mr.stop(); return; }
-    if (activeCall && activeCall.live()) { activeCall.toggleRec(); return; }
     if (!sitting) { if (!(await chooseSitting())) return; renderSitting(box); box.querySelector("#rec").click(); return; }
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") { rs.textContent = "This browser can't record yet. Try the latest Chrome or Safari."; return; }
     if (restoring) return;

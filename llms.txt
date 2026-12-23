@@ -7,12 +7,11 @@ Website: https://tellagain.app
 ## What it does
 
 - Suggests a good question for each person, written for how they are related to you: a grandparent, a parent, a sibling, a partner, a friend. There are 100+ hand-written questions in 13 topics, such as names, home, food, work, love, faith, big events, leaving home, things we kept, and being a parent.
-- Records the conversation in person, or over a voice call between two phones, as one continuous recording. A "Next question" button moves to the next question without stopping the recording, and each answer is saved with its question.
+- Records the conversation in person as one continuous recording. A "Next question" button moves to the next question without stopping the recording, and each answer is saved with its question.
 - Turns a recording into editable text, only if the person agrees. Transcription is offered in English, French, Portuguese, Arabic, Yoruba, Hausa and Swahili.
 - Builds a "family lore" on the device: the people, places, years, foods and sayings that come up across the stories, with ideas for what to ask next. An AI helper reads the written text to do this, only with permission. It never speaks to the person being interviewed.
 - Shows who in the family has been asked, which topics are covered, and who to sit with next.
 - Lets each person make a small illustrated avatar.
-- Includes family games (Ludo, Ayo and Whot) to play together, with bots when not enough people are online.
 - Makes a magazine from the recorded stories. A storybook, a family book with photographs, and a short film are planned.
 
 ## Who it is for

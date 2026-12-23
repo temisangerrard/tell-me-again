@@ -18,7 +18,6 @@ export function app() {
   w.matchMedia = () => ({ matches: true });
   w.scrollTo = () => {};
   w.eval(readFileSync(new URL("../questions.js", import.meta.url), "utf8"));
-  w.eval(readFileSync(new URL("../engines.js", import.meta.url), "utf8"));
   let error;
   try { for (const script of scripts) w.eval(script); } catch (e) { error = e; }
   const ready = w.eval("loadClips()");

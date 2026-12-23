@@ -80,3 +80,4 @@ textarea.inp { font-size:1.15rem; font-weight:500; resize:none; }
 .preview .nm { font:800 1.9rem/1 var(--display);  overflow-wrap:anywhere; }
 .preview .sg { color:var(--muted); font-size:.92rem; margin-top:6px; overflow-wrap:anywhere; }
 
+.err { color:var(--danger); font-size:.9rem; min-height:1.4em; margin-top:8px; }

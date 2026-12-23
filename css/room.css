@@ -8,7 +8,7 @@
 .rhead .who span { color:var(--muted); font-size:.85rem; }
 .rhead .btn { flex:none; background:transparent; color:var(--muted); padding:10px 12px; }
 .title { font:800 clamp(2.6rem,12vw,3.4rem)/.92 var(--display);  margin:20px 0 6px; }
-.tabbar { position:fixed; left:50%; bottom:0; z-index:10; transform:translateX(-50%); width:min(100%,var(--shell)); display:grid; grid-template-columns:repeat(4,1fr); padding:6px 12px max(8px,env(safe-area-inset-bottom)); background:color-mix(in srgb,var(--bg) 84%,transparent); -webkit-backdrop-filter:saturate(180%) blur(22px); backdrop-filter:saturate(180%) blur(22px); border-top:1px solid var(--line); }
+.tabbar { position:fixed; left:50%; bottom:0; z-index:10; transform:translateX(-50%); width:min(100%,var(--shell)); display:grid; grid-template-columns:repeat(3,1fr); padding:6px 12px max(8px,env(safe-area-inset-bottom)); background:color-mix(in srgb,var(--bg) 84%,transparent); -webkit-backdrop-filter:saturate(180%) blur(22px); backdrop-filter:saturate(180%) blur(22px); border-top:1px solid var(--line); }
 .room ~ .tabbar { --shell:720px; }
 .tabbtn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-height:54px; background:none; border:0; border-radius:14px; color:var(--muted); font:500 .72rem var(--sans); cursor:pointer; }
 .tabbtn svg { width:24px; height:24px; }

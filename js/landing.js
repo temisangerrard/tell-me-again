@@ -1,6 +1,6 @@
 "use strict";
-// The landing page below the hero: bold colour blocks you scroll through, a small cast of animated characters, and the three
-// games running live (Ayo and Whot are the real engines, bot against bot). Nothing here makes a sound or leaves the page.
+// The landing page below the hero: bold colour blocks you scroll through, a small cast of animated characters and the sample
+// book. Nothing here makes a sound or leaves the page.
 
 // ---- the cast: soft 3D characters modelled and rendered in Blender (tools/blender/), each a short looping animation with transparency.
 // A still of the first frame is used instead when the visitor has asked their device to reduce motion.
@@ -44,7 +44,7 @@ function landingBody(faqHTML) {
 
     <section class="blk leaf family" aria-labelledby="h-fam">
       <div class="in col"><div class="copy wide" data-reveal><span class="kick">03 Family</span><h2 id="h-fam">See who needs a story next.</h2>
-        <p>Add everyone you love. The app picks who to ask next, and the question to ask them. Between questions, play Ludo, Ayo or Whot together.</p></div>
+        <p>Add everyone you love. The app picks who to ask next, and the question to ask them.</p></div>
         <div class="roster" data-reveal>
           ${[["gran", "Grandma", 8], ["dad", "Dad", 5], ["aunty", "Aunty", 3], ["mum", "Mum", 6], ["kid", "Ife", 1]].map(([k, n, c], i) => `<div class="mem">${cast(k, { size: 150 })}<b>${n}</b><svg class="rg" viewBox="0 0 34 34" aria-label="${c} of 10 topics"><circle cx="17" cy="17" r="14" fill="none" stroke="rgba(29,29,31,.2)" stroke-width="4"/><circle class="fill" cx="17" cy="17" r="14" fill="none" stroke="#1d1d1f" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c / 10 * 88).toFixed(1)} 88" transform="rotate(-90 17 17)"/></svg></div>`).join("")}
         </div></div>
@@ -67,17 +67,12 @@ function landingBody(faqHTML) {
   </div>`;
 }
 
-// ---- reveal on scroll, and the three live games (each runs only while on screen, and stops when the page is gone)
+// ---- reveal on scroll; the sample book runs only while on screen
 function wireLanding(root) {
   root.classList.add("js"); let reported = false; wirePricing(root);
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((es) => { reported = true; es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("shown"); io.unobserve(e.target); } }); }, { threshold: 0.12 }) : null;
   root.querySelectorAll("[data-reveal]").forEach((n) => (io ? io.observe(n) : n.classList.add("shown")));
   const lp = io ? new IntersectionObserver((es) => { reported = true; es.forEach((e) => { const r = e.target.__run; if (r) r(e.isIntersecting); }); }, { threshold: 0.15 }) : null;
-  const loop = (node, start) => {
-    if (!node) return; let stop = null;
-    node.__run = (on) => { if (on && !stop) stop = start(node); else if (!on && stop) { stop(); stop = null; } };
-    if (lp) lp.observe(node); else node.__run(true);
-  };
   // If the browser never reports anything (some embedded views), fall back to checking on scroll so nothing stays hidden.
   const sweep = () => {
     if (!root.isConnected) { window.removeEventListener("scroll", sweep); window.removeEventListener("resize", sweep); return; }
@@ -87,66 +82,5 @@ function wireLanding(root) {
   };
   setTimeout(() => { if (!reported && root.isConnected) { window.addEventListener("scroll", sweep, { passive: true }); window.addEventListener("resize", sweep); sweep(); } }, 1200);
   const book = root.querySelector("#sample-book"); if (book) { wireBook(root); if (lp) lp.observe(book); else if (book.__run) book.__run(true); }
-  loop(root.querySelector("#demo-ludo"), ludoDemo);
-  loop(root.querySelector("#demo-ayo"), ayoDemo);
-  loop(root.querySelector("#demo-whot"), whotDemo);
 }
 
-function ludoDemo(box) {
-  box.innerHTML = `<svg viewBox="0 0 15 15" role="img" aria-label="Ludo board">${boardSVG()}<g class="toks"></g></svg><div class="dicebar"><div class="roll" aria-hidden="true">${diceHTML(5)}</div></div>`;
-  const toks = box.querySelector(".toks"), roll = box.querySelector(".roll"), ks = [0, 1, 2, 3], q = [-1, -1, -1, -1], els = [];
-  ks.forEach((k) => { for (let i = 0; i < 1; i++) { const t = document.createElementNS("http://www.w3.org/2000/svg", "g"); t.setAttribute("class", "tok"); t.innerHTML = `<circle class="disc" r=".42" fill="${PCOL[k]}" stroke="var(--surface)" stroke-width=".1"/><circle r=".42" fill="none" stroke="#1d1d1f" stroke-opacity=".35" stroke-width=".05"/>`; toks.append(t); els[k] = t; placeTok(t, k, -1, 0, 1, true); } });
-  let turn = 0;
-  const id = setInterval(() => {
-    if (!box.isConnected) return clearInterval(id);
-    const k = turn++ % 4, d = 1 + Math.floor(Math.random() * 6);
-    tumbleDice(roll, d, null, true);
-    setTimeout(() => { if (!box.isConnected) return; if (q[k] < 0) { if (d === 6) { q[k] = 0; placeTok(els[k], k, 0, 0, 1, true); } return; } q[k] += d; if (q[k] > 50) { q[k] = -1; placeTok(els[k], k, -1, 0, 1, true); } else placeTok(els[k], k, q[k], 0, 1, true); }, 700);
-  }, 1500);
-  q[0] = 3; placeTok(els[0], 0, 3, 0, 1, true); q[2] = 20; placeTok(els[2], 2, 20, 0, 1, true);
-  return () => clearInterval(id);
-}
-
-function ayoDemo(box) {
-  const E = globalThis.Engines, order = [11, 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5];
-  box.innerHTML = `<div class="apits mini"></div><p class="cap" aria-live="off"></p>`;
-  const grid = box.querySelector(".apits"), cap = box.querySelector(".cap");
-  const pits = order.map((i) => { const b = document.createElement("div"); b.className = `pit ${i > 5 ? "b" : ""}`; grid.append(b); return [i, b]; });
-  let s = E.ayo.init(["Ada", "Bo"]), timers = [];
-  const draw = (p, hit = -1, cap_ = []) => pits.forEach(([i, b]) => { b.innerHTML = seedsHTML(p[i]); b.className = `pit ${i > 5 ? "b" : ""} ${i === hit ? "hit" : ""} ${cap_.includes(i) ? "hit" : ""} ${p[i] === 0 ? "zero" : ""}`; });
-  draw(s.p); cap.textContent = "Ada's move";
-  const step = () => {
-    if (!box.isConnected) return;
-    if (s.over !== null) { s = E.ayo.init(["Ada", "Bo"]); draw(s.p); cap.textContent = "New game"; timers.push(setTimeout(step, 1400)); return; }
-    const who = s.turn, a = E.ayo.bot(s, who), p = s.p.slice(); E.ayo.act(s, who, a);
-    const L = s.last; p[L.pit] = 0; draw(p, -1);
-    L.steps.forEach((c, k) => timers.push(setTimeout(() => { p[c]++; draw(p, c); }, 130 * (k + 1))));
-    const t = 130 * (L.steps.length + 1);
-    timers.push(setTimeout(() => { if (L.caps.length) { L.caps.forEach((c) => { p[c] = 0; }); draw(p, L.steps[L.steps.length - 1], L.caps); cap.textContent = `${["Ada", "Bo"][L.seat]} captured ${L.got}`; } else cap.textContent = `${["Ada", "Bo"][s.turn]}'s move`; }, t));
-    timers.push(setTimeout(step, t + (L.caps.length ? 1300 : 800)));
-  };
-  timers.push(setTimeout(step, 1000));
-  return () => timers.forEach(clearTimeout);
-}
-
-function whotDemo(box) {
-  const E = globalThis.Engines; let s = E.whot.init(["You", "Pebble"]), timer = null;
-  box.innerHTML = `<div class="whot"><div class="stg"></div></div><p class="cap" aria-live="off"></p>`;
-  const stg = box.querySelector(".stg"), cap = box.querySelector(".cap");
-  const render = () => {
-    const before = cardSnapshot(box), v = E.whot.view(s, 0);
-    stg.replaceChildren();
-    const piles = $(`<div class="piles"></div>`); piles.append($(`<div class="wc back" aria-hidden="true"><small>${v.deckN} left</small></div>`), wcardEl(v.top, "big", "div"));
-    const hand = $(`<div class="hand" aria-hidden="true"></div>`); v.hand.forEach((c) => hand.append(wcardEl(c, "", "div")));
-    stg.append(piles, hand); cap.textContent = s.pickShape ? `${s.names[s.turn]} played Whot and calls a shape` : s.msg;
-    cardSettle(box, before, true);
-  };
-  render();
-  const step = () => {
-    if (!box.isConnected) return;
-    if (s.over !== null) { s = E.whot.init(["You", "Pebble"]); render(); timer = setTimeout(step, 1600); return; }
-    const a = E.whot.bot(s, s.turn); if (a) E.whot.act(s, s.turn, a); render(); timer = setTimeout(step, 1500);
-  };
-  timer = setTimeout(step, 1300);
-  return () => clearTimeout(timer);
-}

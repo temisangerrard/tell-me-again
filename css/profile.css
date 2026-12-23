@@ -45,3 +45,12 @@
 .avfold .avmk { margin-top:4px; }
 .acctbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; margin:8px 0 0; border-radius:16px; background:var(--surface2); font-size:.92rem; }
 .acctbar span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .acctbar.nudge span { white-space:normal; } .acctbar .btn { flex:none; border-radius:999px; }
+.rule { display:flex; gap:14px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+.rule .t { flex:1; min-width:0; }
+.rule .t b { display:block; font-weight:600; }
+.rule .t span { color:var(--muted); font-size:.88rem; }
+.tg { position:relative; flex:none; width:60px; height:44px; padding:0; border:0; background:none; cursor:pointer; }
+.tg::before { content:""; position:absolute; left:4px; top:7px; width:52px; height:30px; border-radius:30px; background:var(--surface2); box-shadow:0 0 0 1px var(--line),var(--shadow); }
+.tg::after { content:""; position:absolute; left:8px; top:11px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #00000040; transition:transform var(--t-mid) var(--ease-out); }
+.tg[aria-checked=true]::before { background:var(--accent); box-shadow:none; }
+.tg[aria-checked=true]::after { transform:translateX(22px); background:#fff; }

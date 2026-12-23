@@ -40,12 +40,6 @@ test("signing out from the Family tab lands on the landing page, and Open my fam
   assert.equal(w.eval("S.step"), 7, "the family was never touched");
 }));
 
-test("signing out leaves an open room so its Leave button can't point at a removed panel", () => withApp(async (w, d) => {
-  let closed = 0; w.eval("account = { email: 'a@b.co' }; S.step = 7"); w.fetch = async () => ({ ok: true }); w.eval("fetch = window.fetch");
-  w.eval("currentRoom = { close: () => { window.__closed = (window.__closed || 0) + 1; currentRoom = null; }, el: document.createElement('div') }");
-  w.eval("toLanding")(); assert.equal(w.__closed, 1); assert.equal(w.eval("currentRoom"), null);
-}));
-
 test("wrap-up: what I heard and the tell-them nudge are kept with the sitting, shown on the person's page, and survive a backup", () => withApp(async (w, d) => {
   w.eval(`S.step = 7; S.name = "Etim"; S.seats = ["You", "Papa Etim"]; S.elder = { name: "Papa Etim", born: "1950" }; S.people = [{ n: "Papa Etim", born: "1950" }]; S.sittings = [];`);
   let after = 0; w.eval("wrapUp")(() => { after++; });

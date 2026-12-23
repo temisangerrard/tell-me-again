@@ -78,5 +78,5 @@ test("text size scales the app and is remembered", () => withApp((w, d) => {
 test("calls are off: no call controls in the app or promises on the landing", () => withApp((w, d) => {
   w.eval("S = fresh(); render()");
   assert.doesNotMatch(d.body.textContent, /voice call|send a link|join by link/i);
-  assert.equal(w.eval("CALLS"), false);
+  assert.equal(typeof w.eval("typeof callDock"), "string"); assert.equal(w.eval("typeof callDock"), "undefined", "no call code in the app");
 }));

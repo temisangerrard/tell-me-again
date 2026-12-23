@@ -1,25 +1,26 @@
 # Tell Me Again
 
-A weekly family-stories app: sit down with the people who remember, record one good question at a time, play Ludo, Ayo or Whot together, and keep the stories.
+A family-stories app: sit down with the people who remember, record one good question at a time, and turn each interview into a written story and a magazine.
 
-Early prototype. Everything personal stays on the device (family details, recordings, wins). Live rooms hold only display names and game moves, and are erased after a day of quiet.
+Everything personal stays on the device (family details, recordings, stories). Audio and words go to Cloudflare's AI only with consent, and nothing is kept there.
+
+The family games (Ludo, Ayo, Whot, online rooms) left this app on 23 December 2026. They are kept at the git tag `family-sitting-games` to come back as their own app.
 
 ## What's in here
 
 - `index.html`: a thin shell that loads `css/*.css` and `js/*.js` in order. No build step, no bundler.
-- `css/`: one file per area (base, landing, room, make, sit, games, motion...). Order matters; it is the cascade order.
-- `js/`: one file per feature (state, onboarding, sit, make, ludo, whot, ayo, call, room...). They are plain scripts sharing one scope, loaded in the order listed in `index.html`. Add a file by adding its `<script src>` tag there; `test/app.mjs` reads that list too.
+- `css/`: one file per area (base, landing, room, make, sit, motion...). Order matters; it is the cascade order.
+- `js/`: one file per feature (state, onboarding, sit, interview-story, make, art, film...). They are plain scripts sharing one scope, loaded in the order listed in `index.html`. Add a file by adding its `<script src>` tag there; `test/app.mjs` reads that list too.
 - `questions.js`, `sw.js`, `manifest.json`: the question bank, service worker and web manifest.
-- `engines.js`: the Ludo, Ayo and Whot rules, shared by the browser and the server so every move is checked server-side.
-- `src/`: a Cloudflare Worker (`worker.js`) and a Durable Object per room (`room.js`) for live play between phones.
-- `test/`: rule-engine tests and a WebSocket integration test.
+- `src/`: a Cloudflare Worker (`worker.js`) for transcription, story writing, pictures, lore and sign-in.
+- `test/`: unit and UI tests (node:test + jsdom).
 - `wrangler.jsonc`: Cloudflare configuration.
 
 ## Run it
 
 ```bash
 npm install -g wrangler   # or use npx
-npx wrangler dev          # http://localhost:8787, live rooms included
+npx wrangler dev          # http://localhost:8787
 ```
 
 Test fixtures (`?data=worst`, `?data=empty`, ...) only work on localhost.
@@ -28,8 +29,7 @@ Test fixtures (`?data=worst`, `?data=empty`, ...) only work on localhost.
 
 ```bash
 npm install                              # development-only UI test dependency
-npm test                                 # game engines and UI regressions
-BASE=http://localhost:8787 node test/room.test.mjs   # live rooms over WebSockets (add FULL=1 for full games)
+npm test                                 # unit and UI tests
 ```
 
 ## Deploy
@@ -64,7 +64,7 @@ npx wrangler deploy
 - `main` is the source of truth and always matches what is deployed. Don't commit to it directly: branch from the latest `main`, open a pull request **into `main`** (never into another feature branch), and merge it there.
 - Before starting, `git fetch` and rebase or merge the latest `main`. Before opening a PR, do it again. Resolve conflicts by keeping both sides' intent; never overwrite or revert someone else's work to make a conflict go away.
 - Keep changes small and focused, one concern per PR. Files are per feature, so two people rarely touch the same one.
-- Tests must pass before a PR: `npm install` once, then `npm test`. For room and call changes also run `npx wrangler dev` and `BASE=http://localhost:8787 node test/room.test.mjs` (add `FULL=1` for full games; room creation is limited to 20 per minute per IP, so wait between runs). `npm run test:browser` needs `npx playwright install chromium`.
+- Tests must pass before a PR: `npm install` once, then `npm test`.
 - Add or update a test with every behaviour change, and verify UI changes in a real browser at phone width.
 - Bump the cache name in `sw.js` on every change that ships.
 - Deploy only from an up-to-date `main`, with `npx wrangler deploy` in this folder, after the PR is merged. Say what version went out. Never deploy a branch.
