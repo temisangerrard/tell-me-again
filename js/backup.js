@@ -42,7 +42,7 @@ function parseBackup(text) {
   if (!f.chapters.every(k => CHAPTERS.some(c => c.id === k)) || !f.makes.every(k => MAKES.some(([id]) => id === k))) return bad();
   if (!Number.isInteger(f.told) || !number(f.told, 10000000) || !Number.isInteger(f.step) || !number(f.step, 7)) return bad();
   if (!Array.isArray(f.wins) || f.wins.length > 1000 || !f.wins.every(w => object(w) && string(w.n, 120) && Number.isInteger(w.c) && number(w.c, 10000000))) return bad();
-  if (!Array.isArray(f.sittings) || f.sittings.length > 10000 || !f.sittings.every(s => object(s) && string(s.d, 40) && Number.isFinite(Date.parse(s.d)) && ["up", "down"].includes(s.r) && strings(s.t, 30, 120) && (s.p === undefined || string(s.p, 80)) && (s.heard === undefined || string(s.heard, 400)) && (s.told === undefined || s.told === true))) return bad();
+  if (!Array.isArray(f.sittings) || f.sittings.length > 10000 || !f.sittings.every(s => object(s) && string(s.d, 40) && Number.isFinite(Date.parse(s.d)) && (s.r === null || ["up", "down"].includes(s.r)) && strings(s.t, 30, 120) && (s.p === undefined || string(s.p, 80)) && (s.heard === undefined || string(s.heard, 400)) && (s.told === undefined || s.told === true))) return bad();
   if (!object(f.whotRules)) return bad();
   for (const key of Object.keys(family.whotRules)) {
     if (key === "hand" ? ![0,4,5,6,7].includes(f.whotRules[key]) : typeof f.whotRules[key] !== "boolean") return bad();

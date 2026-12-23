@@ -7,7 +7,7 @@ async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w,
 const tick = () => new Promise((r) => setTimeout(r, 20));
 const J = (w, code) => JSON.parse(w.eval(`JSON.stringify(${code})`));
 function setup(w) {
-  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
+  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; S.consent.write = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
     const b = () => new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" });
     clips = [
       withUrls({ id: "a1", sid: "iv-1", q: "Where did you grow up?", who: "Mum", at: 1000, dur: 20, blob: b() }),
@@ -83,4 +83,27 @@ test("after a reload the story screen waits for the recordings instead of closin
   assert.equal(w.eval("storyView"), "iv-1", "still open while recordings load");
   w.eval('clipsLoaded = true; clips = [withUrls({ id: "a1", sid: "iv-1", q: "Q?", who: "Mum", at: 1, dur: 3, blob: new Blob([1]) })]; renderSit(document.getElementById("sit"))');
   assert.ok(d.querySelector("#sit .stempty"), "the interview shows once loaded");
+}));
+
+test("someone who only agreed to transcription before is asked again before a story is written", () => withApp(async (w, d) => {
+  setup(w); w.eval("S.consent.write = false");
+  const p = w.eval("canWriteUp()"); await tick();
+  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /writing model/);
+  [...dlg.querySelectorAll("button")].find((b) => /write them up/.test(b.textContent)).click();
+  assert.equal(await p, true); assert.equal(w.eval("S.consent.write"), true);
+}));
+
+test("a finished interview still makes a backup that restores", () => withApp(async (w) => {
+  setup(w); await w.eval('afterInterview(document.getElementById("sit"), ["a1"])');
+  for (let i = 0; i < 50 && w.eval("writing.size || txBusy.size"); i++) await tick();
+  assert.equal(w.eval("S.sittings.at(-1).r"), null);
+  const text = await w.eval("createBackup()"); const back = w.eval(`parseBackup(${JSON.stringify(text)})`);
+  assert.equal(back.family.sittings.length, 1);
+}));
+
+test("deleting an interview's recordings removes its story from the magazine and backups", () => withApp(async (w) => {
+  setup(w); await w.eval('writeUp("iv-1")'); w.eval("clipsLoaded = true");
+  assert.deepEqual(J(w, "bookItems().map((x) => x.id)"), ["iv-1"]);
+  w.eval('clips = []; pruneStories()');
+  assert.equal(J(w, "S.stories.length"), 0); assert.deepEqual(J(w, "bookItems()"), []);
 }));

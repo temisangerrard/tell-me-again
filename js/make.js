@@ -34,7 +34,7 @@ const SAFE_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const magazineReady = (c) => !!c && (!!(c.text && c.text.trim()) || !!c.photo);
 // What can go in the book: one story per written-up interview, then anything else with words or a photo, oldest first.
 function bookItems() {
-  const done = storiesOf().filter((s) => s.text && s.text.trim()), inStory = new Set(done.map((s) => s.sid));
+  const done = storiesOf().filter((s) => s.text && s.text.trim() && interviewClips(s.sid).length), inStory = new Set(done.map((s) => s.sid));
   const st = done.map((s) => ({ id: s.id, q: s.title || "A story", text: s.text, at: s.at, who: s.who, photo: (interviewClips(s.sid).find((c) => c.photo) || {}).photo, voiced: true }));
   const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, voiced: hasAudio(c) }));
   return [...st, ...loose].sort((a, b) => a.at - b.at);

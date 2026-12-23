@@ -22,7 +22,7 @@ function askTxConsent() {
       <button class="cta" id="ok" type="button" style="margin-top:20px">Yes, write them up</button>
       <button class="btn" id="no" type="button" style="width:100%;margin-top:8px;background:transparent;color:var(--muted)">Not now</button></div>`);
     let done = false; const close = sheet("Write up the stories?", b);
-    b.querySelector("#ok").onclick = () => { done = true; grantConsent("transcribe"); close(); res(true); };
+    b.querySelector("#ok").onclick = () => { done = true; grantConsent("transcribe"); grantConsent("write"); close(); res(true); };
     b.querySelector("#no").onclick = () => { close(); res(false); };
     b.querySelector("#pv").onclick = (e) => { e.preventDefault(); privacySheet(); };
     new MutationObserver((_, ob) => { if (!document.body.contains(b)) { ob.disconnect(); if (!done) res(false); } }).observe(document.body, { childList: true, subtree: true });
