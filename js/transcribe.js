@@ -35,11 +35,16 @@ const txNames = () => {
   const all = [...new Set([...String(S.hints || "").split(","), ...(S.people || []).map((x) => x.n), S.elder.name, ...S.seats.slice(2), S.me.name, S.town, ...(rootsOk() ? S.heritage || [] : []), famName(S.name), ...loreNames()].map((x) => String(x || "").trim()).filter(Boolean))];
   let out = ""; for (const x of all) { const t = out ? out + ", " + x : x; if (t.length > 170) break; out = t; } return out;
 };
+// One piece of audio to words. Used for a saved recording, and for an answer still being recorded when a follow-up is asked for.
+async function hearWords(blob) {
+  const q = new URLSearchParams(); if (S.lang) q.set("lang", S.lang); const nm = txNames(); // names go in a header, never the address, so they cannot end up in a URL log
+  let r; try { r = await fetch("/api/transcribe?" + q, { method: "POST", headers: { "content-type": blob.type || "audio/webm", ...(nm ? { "x-names": encodeURIComponent(nm) } : {}) }, body: blob }); } catch { throw new Error("Couldn't reach the speech service. Check your connection and try again."); }
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't turn that into text. Please try again.");
+  return j;
+}
 async function transcribeClip(c) {
   if (c.dur > 720) throw new Error("That recording is longer than 12 minutes, which is too long to turn into text in one go.");
-  const q = new URLSearchParams(); if (S.lang) q.set("lang", S.lang); const nm = txNames(); // names go in a header, never the address, so they cannot end up in a URL log
-  let r; try { r = await fetch("/api/transcribe?" + q, { method: "POST", headers: { "content-type": c.blob.type || "audio/webm", ...(nm ? { "x-names": encodeURIComponent(nm) } : {}) }, body: c.blob }); } catch { throw new Error("Couldn't reach the speech service. Check your connection and try again."); }
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't turn that into text. Please try again.");
+  const j = await hearWords(c.blob);
   c.originalText ??= c.text ?? j.text ?? ""; c.text = j.text || ""; c.tx = "ai"; c.txAt = Date.now(); await saveClip(c);
   if (loreOn()) extractLore(c).catch(() => {}); // lore is a bonus; a failure here never loses the words
 }

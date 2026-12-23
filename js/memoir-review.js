@@ -19,7 +19,7 @@ function memoirSheet() {
   function add(c) {
     const e = c.edition || {}, n = rows.length + 1;
     let raw = c.text || "";
-    const card = $('<section><label><input type="checkbox" class="include"> Include ' + n + ' · '+esc(c.who || "")+'</label><details><summary>Source and replay</summary><p></p></details><label>Reviewed words<textarea rows="4"></textarea></label><strong></strong><label class="grp">Group under the same heading (optional)<input type="text"></label><details class="ask"><summary>Ask more or record again</summary><p></p><button class="btn">Record another answer</button></details><label><input type="checkbox" class="accept"> Approve these words, including any flags</label></section>');
+    const card = $('<section><label><input type="checkbox" class="include"> Include ' + n + ' · '+esc(c.who || "")+'</label><details><summary>Source and replay</summary><p></p></details><label>Reviewed words<textarea rows="4"></textarea></label><strong></strong><label class="grp">Group under the same heading (optional)<input type="text"></label><details class="ask"><summary>Ask more or record again</summary><p></p><button class="btn suggest" type="button">Suggest a question</button> <button class="btn rec" type="button">Record another answer</button></details><label><input type="checkbox" class="accept"> Approve these words, including any flags</label></section>');
     const find = s => card.querySelector(s), include = find(".include"), accept = find(".accept"), words = find("textarea"), theme = find('[type=text]');
     find("p").textContent = [c.q, c.originalText, raw !== c.originalText ? raw : ""].filter(Boolean).join("\n");
     if (c.url) { const audio = document.createElement("audio"); audio.controls = true; audio.src = c.url; find("details").append(audio); }
@@ -41,10 +41,22 @@ function memoirSheet() {
     const saveRow = () => store(c, { transcript: raw, words: words.value, theme: theme.value, include: include.checked, approved: accept.checked ? sig() : "" });
     const approve = () => { accept.checked = true; return saveRow(); };
     card.oninput = ev => {
-      if (ev.target === words) paint();
+      if (ev.target === words) { paint(); ideas = []; }
       saveRow(); sync();
     };
-    find(".ask button").onclick = async ev => {
+    let ideas = []; const asked = [];
+    find(".suggest").onclick = async ev => {
+      const button = ev.currentTarget, line = find(".ask p"), before = line.textContent;
+      if (!ideas.length) {
+        if (!words.value.trim() || !await canWriteUp() || !body.isConnected) return;
+        button.disabled = true; button.textContent = "Finding a question";
+        try { ideas = await followUps(c.q, words.value, c.who || "", asked); if (!ideas.length) status.textContent = "Nothing more to ask about this answer."; }
+        catch (e) { status.textContent = e.message; }
+        button.disabled = false; button.textContent = "Suggest a question";
+      }
+      if (ideas.length && line.textContent === before) { asked.push(ideas[0]); line.textContent = ideas.shift(); button.textContent = "Suggest another"; }
+    };
+    find(".ask .rec").onclick = async ev => {
       const button = ev.currentTarget;
       button.disabled = true;
       let stream;
