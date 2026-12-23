@@ -115,3 +115,7 @@ body.lock { overflow:hidden; }
 .memoir p { white-space:pre-wrap; overflow-wrap:anywhere; margin:10px 0 }
 .memoir summary { cursor:pointer }
 .memoir input[type=checkbox] { width:20px; height:20px; vertical-align:middle }
+.memoir [hidden] { display:none }
+.memoir .unsaid { font-weight:600 }
+.memoir > .btn,.memoir .draft .btn { display:block; width:100%; margin-top:12px }
+.memoir .part + .part { border-block-start:1px dashed var(--line); margin-top:20px }

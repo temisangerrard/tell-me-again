@@ -2,6 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { lore } from "./lore.js";
 import { story } from "./story.js";
+import { memoir } from "./memoir.js";
 import { illustrate } from "./illustrate.js";
 import { auth } from "./auth.js";
 export { Account } from "./account.js";
@@ -63,6 +64,7 @@ export default {
     if (url.pathname === "/api/transcribe") return transcribe(req, env, url, ip);
     if (url.pathname === "/api/lore") return lore(req, env, ip, strict, json);
     if (url.pathname === "/api/story") return story(req, env, ip, strict, json);
+    if (url.pathname === "/api/memoir") return memoir(req, env, ip, strict, json);
     if (url.pathname === "/api/illustrate") return illustrate(req, env, ip, strict, json);
     return json({ error: "Not found." }, 404);
   }

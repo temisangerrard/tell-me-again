@@ -4,7 +4,7 @@
 // Chosen by writing the same messy interview with four models (docs/plans/2026-12-22-product-rework.md): GLM-5.3 kept the voice and
 // the sayings and invented nothing; DeepSeek was close behind and is the backup.
 export const STORY_MODEL = "@cf/zai-org/glm-5.3", STORY_BACKUP = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
-const clean = (s, n) => String(s == null ? "" : s).replace(/<[^>]*>/g, " ").replace(/[\u0000-\u0009\u000b-\u001f<>]/g, " ").replace(/[ \t]+/g, " ").trim().slice(0, n);
+export const clean = (s, n) => String(s == null ? "" : s).replace(/<[^>]*>/g, " ").replace(/[\u0000-\u0009\u000b-\u001f<>]/g, " ").replace(/[ \t]+/g, " ").trim().slice(0, n);
 export const MAX_QA = 30, MAX_CHARS = 40000;
 
 export const SYS_STORY = `You turn a recorded family interview into one written story for a family book.

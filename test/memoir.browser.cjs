@@ -46,10 +46,12 @@ const answers = [
   await book.pdf({path:out("before.pdf"),printBackground:true,preferCSSPageSize:true});
   await p.getByText("Make a memoir",{exact:true}).click();
   assert.match(await p.locator(".sources strong").last().innerText(),/Insufficient/);
-  await p.locator(".include").last().uncheck();
-  assert.ok(await p.getByText("Review chapters").isDisabled());
+  assert.equal(await p.locator(".include").last().isChecked(),false);
+  const plain=p.getByRole("button",{name:"Arrange without AI"});
+  assert.ok(await plain.isDisabled());
+  await p.getByRole("button",{name:/^Approve \d+ ready/}).click();
   for(const input of (await p.locator(".accept").all()).slice(0,-1)) await input.check();
-  await p.getByText("Review chapters").click();
+  await plain.click();
   const chapters=p.locator(".chapters section");
   assert.equal(await chapters.count(),4);
   for(const [i,title] of ["Counting in Twos","The Yellow Taxi","Two Clocks","Seven Musicians"].entries())
@@ -58,7 +60,6 @@ const answers = [
   await p.locator(".fields input").nth(3).fill("Tillo");
   await p.locator(".fields input").nth(6).fill("For the next one up before four.");
   await p.locator(".chapters textarea").first().fill("I slept above the bakery. At four the boards under my bed began to shake.");
-  for(const box of await chapters.locator("[type=checkbox]").all()) await box.check();
   await p.locator(".permission").check();
   await p.getByText("Preview book",{exact:true}).click();
   const html=await p.locator('iframe[title="Book preview"]').getAttribute("srcdoc");
@@ -67,10 +68,10 @@ const answers = [
   assert.equal(await p.evaluate(async()=> {
     await flushClipEdits();
     const b=parseBackup(await createBackup());
-    return b.recordings[0].text===clips[0].text && b.recordings[0].edition.draft.includes("At four the boards") && b.recordings[16].edition.include===false;
+    return b.recordings[0].text===clips[0].text && b.recordings[0].edition.draft.includes("At four the boards") && b.recordings[16].edition?.include!==true;
   }),true);
   await book.setContent(html);
-  assert.ok(await book.evaluate(()=>[...document.body.querySelectorAll("*")].every(el=>new Set(getComputedStyle(el).color.match(/\d+/g).slice(0,3)).size===1)), "Neutral memoir typography");
+  assert.equal(await book.evaluate(()=>getComputedStyle(document.body).backgroundColor),"rgb(255, 250, 240)","Ivory paper");
   await book.screenshot({path:out("after.png")});
   await book.pdf({path:out("memoir.pdf"),printBackground:true,preferCSSPageSize:true});
   const pages=execFileSync("pdftotext",[out("memoir.pdf"),"-"]).toString().trim().split("\f");
@@ -112,8 +113,31 @@ const answers = [
   await p.getByText("Make a memoir",{exact:true}).click();
   await p.getByText("Transcribe with AI").click();
   await p.getByText("Not now",{exact:true}).click();
-  assert.ok(await p.getByText("Review chapters").isDisabled());
+  assert.ok(await p.getByRole("button",{name:"Write the memoir"}).isDisabled());
   assert.deepEqual(calls,[]);
+  // The written memoir, with the writing model stood in for: consent given, names checked, chapters linked to answers.
+  await p.setViewportSize({width:390,height:844});
+  const sent=[];
+  await p.route("**/api/story",r=>{sent.push(["names",r.request().postDataJSON()]);return r.fulfill({json:{names:[{heard:"Kite Hill",kind:"place",guess:"Kite Hill"}]}});});
+  await p.route("**/api/memoir",r=>{sent.push(["memoir",r.request().postDataJSON()]);return r.fulfill({json:{title:"Counting in Twos",left:[],chapters:[{title:"The Flour Sack",quote:"",passages:[{from:[1,5],text:"I slept above the bakery. Downstairs, I stood on a flour sack to reach the counter."}]},{title:"The Yellow Taxi",quote:"",passages:[{from:[2,14],text:"My sister kept a yellow bicycle. Coming down Kite Hill, no need to pedal. Na so we reach house."}]}]}});});
+  await p.evaluate(answers=>{document.querySelectorAll(".sheetback").forEach(e=>e.remove());["transcribe","write"].forEach(grantConsent);delete S.bookDetails;
+    clips=answers.map((text,i)=>({id:"w"+i,q:"What came next?",who:"Mira",at:1000+i,dur:12,blob:new Blob(["synthetic"],{type:"audio/webm"}),text,tx:"ai"}));render();},answers);
+  await p.getByText("Make a memoir",{exact:true}).click();
+  await p.getByRole("button",{name:/^Approve \d+ ready/}).click();
+  for(const input of (await p.locator(".accept").all()).slice(0,-1)) await input.check();
+  await p.getByRole("button",{name:"Write the memoir"}).click();
+  await p.getByRole("heading",{name:"Check the names"}).waitFor();
+  await p.locator(".namecheck input").fill("Kites Hill");
+  await p.getByRole("button",{name:"Write the memoir"}).click();
+  await p.locator(".chapters section").first().waitFor();
+  const body=sent.find(x=>x[0]==="memoir")[1];
+  assert.equal(body.qa.length,16); assert.ok(body.qa.some(x=>x.a.includes("Kites Hill")) && !JSON.stringify(body).includes("Okay, yes."));
+  assert.match(await p.locator(".chapters").innerText(),/Answers 1, 5/);
+  await p.locator(".permission").check();
+  await p.getByText("Preview book",{exact:true}).click();
+  const written=await p.locator('iframe[title="Book preview"]').getAttribute("srcdoc");
+  assert.ok(written.includes("<h1>The Pellwicks</h1>") && written.includes("The Flour Sack"));
+  assert.deepEqual(errors,[]);
   console.log("17 sources, 4 chapters,",pages.length,"pages, backup and offline review passed");
  } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -27,3 +27,19 @@ test("local composition needs no network or consent and keeps long narratives in
   assert.equal(memoirChapters([{prose:text}])[0].parts[0].prose,text);
   assert.equal(memoirProse("x".repeat(90000),"").length,90000);
 });
+test("cleanup never deletes words from other languages or repetition someone meant", () => {
+  assert.equal(memoirProse("Eu tinha um irmão e um cachorro."), "Eu tinha um irmão e um cachorro.");
+  assert.equal(memoirProse("Um, dois, três e já.", "", "pt"), "Um, dois, três e já.");
+  assert.equal(memoirProse("I never saw him again. I never saw him again."), "I never saw him again. I never saw him again.");
+  assert.equal(memoirProse("Um, well, I was born in Pellham, uh, in 1948."), "Well, I was born in Pellham, in 1948.");
+  assert.equal(memoirProse("I um went home.", "", "en"), "I went home.");
+  assert.equal(memoirProse("Uh huh, that was him."), "Uh huh, that was him.");
+  assert.match(memoirCheck("The rain came down. The rain came down. The rain came down.", "", ""), /^Suspected error/);
+});
+test("the spelling guide catches near misses of names, not everyday words", () => {
+  assert.match(memoirCheck("My aunt lived in Lowesmor for ten years.", "", "Lowestmoor"), /Lowesmor or Lowestmoor\?/);
+  assert.match(memoirCheck("She was born in Wari near the river.", "", "Warri"), /Wari or Warri\?/);
+  assert.equal(memoirCheck("We ate rice at home every single day.", "", "Rick"), "Ready");
+  assert.equal(memoirCheck("My father John worked with Joan at the port.", "", "Joan, John"), "Ready");
+  assert.match(memoirCheck("We ate egussi soup at home every day.", "", "egusi"), /egussi or egusi\?/);
+});

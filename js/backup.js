@@ -59,6 +59,12 @@ function parseBackup(text) {
     if (!Array.isArray(f.people) || f.people.length > 200) return bad();
     family.people = f.people.map((p) => object(p) && short(p.n, 40).trim() ? { n: short(p.n, 40).trim(), born: /^\d{0,4}$/.test(p.born || "") ? p.born || "" : "", ...(RELATIONS.some(([k]) => k === p.rel) ? { rel: p.rel } : {}), ...(object(p.av) ? { av: avClean(p.av) } : {}) } : null).filter(Boolean);
   }
+  if (object(f.memoir) && Array.isArray(f.memoir.chapters)) {
+    const m = f.memoir, ids = (v) => list(v, 1000, 100);
+    const chapters = m.chapters.slice(0, 400).filter(object).map((c) => ({ title: short(c.title, 120), who: short(c.who, 80), quote: short(c.quote, 400), parts: (Array.isArray(c.parts) ? c.parts : []).slice(0, 400).filter(object).map((p) => ({ from: ids(p.from), text: short(p.text, 100000), ai: short(p.ai, 100000), basis: Number(p.basis) || 0 })).filter((p) => p.from.length) })).filter((c) => c.parts.length);
+    if (chapters.length) family.memoir = { title: short(m.title, 160), made: Number(m.made) || 0, edited: m.edited === true, chapters, left: ids(m.left) };
+  }
+  if (Array.isArray(f.memoirWords)) family.memoirWords = list(f.memoirWords, 500, 60);
   if (string(f.memoirHints, 1000000)) family.memoirHints = f.memoirHints;
   if (object(f.bookDetails)) family.bookDetails = Object.fromEntries(Object.entries(f.bookDetails).filter(([k,v]) => string(k,32) && string(v,1000000)));
   if (Array.isArray(f.stories)) family.stories = f.stories.slice(0, 2000).filter(object).map((s) => ({ id: short(s.id, 80), sid: short(s.sid, 80), who: short(s.who, 40), title: short(s.title, 80), text: short(s.text, 30000), quote: short(s.quote, 200), at: Number(s.at) || 0, made: Number(s.made) || 0, state: s.state === "edited" ? "edited" : "ai" })).filter((s) => s.sid && s.text.trim());
@@ -87,7 +93,7 @@ function parseBackup(text) {
     if (c.edition !== undefined) {
       if (!object(c.edition)) return bad();
       out.edition = { revision:Number.isSafeInteger(c.edition.revision) ? c.edition.revision : 0, include:c.edition.include !== false };
-      for (const key of ["transcript","words","theme","heading","caption","draft","basis"]) {
+      for (const key of ["transcript","words","theme","heading","caption","draft","basis","approved"]) {
         if (c.edition[key] === undefined) continue;
         if (!string(c.edition[key], 1000000)) return bad();
         out.edition[key] = c.edition[key];
