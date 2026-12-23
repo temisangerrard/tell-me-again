@@ -99,9 +99,6 @@ struct HomeView: View {
                 Button("Ask someone") { path.append(.newInterview(mine: false)) }.buttonStyle(PrimaryButtonStyle())
                 Button("Tell your own") { tellOwn = true }.buttonStyle(SecondaryButtonStyle())
             }
-            if store.library.isEmpty {
-                Text("Your stories will appear here.").font(.callout).foregroundStyle(Theme.muted)
-            }
         }
     }
 

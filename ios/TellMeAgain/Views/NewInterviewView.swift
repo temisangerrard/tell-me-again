@@ -165,9 +165,9 @@ struct PersonContextFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Birth year (optional)", text: $birthYear)
+            TextField("Birth year", text: $birthYear)
                 .keyboardType(.numberPad).onChange(of: birthYear) { _, value in birthYear = String(value.filter(\.isNumber).prefix(4)) }
-            TextField("Where they grew up (optional)", text: $grewUp)
+            TextField("Where they grew up", text: $grewUp)
                 .textInputAutocapitalization(.words)
         }
         .textFieldStyle(.roundedBorder)

@@ -183,6 +183,48 @@ struct ScreenReviewTests {
         #expect(stub.sent.count == 1 && s.interview(iv.id)?.story == nil)
     }
 
+    @Test func deletingOneInterviewWhileItIsWrittenNeverRestoresIt() async throws {
+        let s = store(); s.family.myName = "Sam"; s.consent.grant()
+        var iv = Interview(storyteller: Person(name: "Mum", rel: "parent"), asker: "Sam")
+        let answer = Answer(question: "Where?", state: .saved)
+        iv.answers = [answer]; s.save(iv)
+        try Data([0]).write(to: s.audioURL(answer, in: iv.id))
+        let gate = DispatchSemaphore(value: 0)
+        let stub = Stub { _ in
+            _ = gate.wait(timeout: .now() + 5)
+            return (200, json(["text": "I lived in Leeds."]))
+        }
+        s.api = stub.client; s.beginWriting(iv.id)
+        let task = try #require(s.writingTasks[iv.id])
+        for _ in 0..<200 where stub.sent.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        s.delete(iv.id)
+        #expect(task.isCancelled && s.writing[iv.id] == nil)
+        gate.signal(); await task.value
+        #expect(s.interview(iv.id) == nil && s.writing[iv.id] == nil)
+        #expect(!FileManager.default.fileExists(atPath: s.dir(iv.id).path))
+        #expect(stub.sent.count == 1)
+    }
+
+    @Test func withdrawingConsentCancelsTheRequestInFlight() async throws {
+        let s = store(); s.family.myName = "Sam"; s.consent.grant()
+        var iv = Interview(storyteller: Person(name: "Mum", rel: "parent"), asker: "Sam")
+        let answer = Answer(question: "Where?", state: .saved)
+        iv.answers = [answer]; s.save(iv)
+        try Data([0]).write(to: s.audioURL(answer, in: iv.id))
+        let gate = DispatchSemaphore(value: 0)
+        let stub = Stub { _ in
+            _ = gate.wait(timeout: .now() + 5)
+            return (200, json(["text": "I lived in Leeds."]))
+        }
+        s.api = stub.client; s.beginWriting(iv.id)
+        let task = try #require(s.writingTasks[iv.id])
+        for _ in 0..<200 where stub.sent.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        s.consent.withdraw()
+        #expect(task.isCancelled && s.writing[iv.id] == nil)
+        gate.signal(); await task.value
+        #expect(s.writing[iv.id] == nil && s.interview(iv.id)?.answers.first?.text == nil)
+    }
+
     #if os(iOS)
     @Test func exportedPDFUsesRealPagesAndAllWords() throws {
         let s = store(); s.family.myName = "Sam"

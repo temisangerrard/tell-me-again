@@ -51,6 +51,10 @@ extension Store {
         nameContinuations.removeValue(forKey: id)?.resume(returning: fixes)
     }
 
+    func cancelAllWriting() {
+        for id in Set(writing.keys).union(writingTasks.keys) { cancelWriting(id) }
+    }
+
     func cancelWriting(_ id: UUID) {
         writingTasks[id]?.cancel()
         nameContinuations.removeValue(forKey: id)?.resume(returning: [])
@@ -60,5 +64,5 @@ extension Store {
 
 enum WritingError: LocalizedError {
     case consentRequired
-    var errorDescription: String? { "Allow transcription and writing before sending this interview. You can do this under Family." }
+    var errorDescription: String? { "Turn on writing stories in Family." }
 }

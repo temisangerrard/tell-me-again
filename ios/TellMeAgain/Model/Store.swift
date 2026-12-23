@@ -5,7 +5,12 @@ import Foundation
 final class Store: ObservableObject {
     @Published private(set) var interviews: [Interview] = []
     @Published var family = Family() { didSet { saveFamily() } }
-    @Published var consent = Consent() { didSet { saveFamily() } }
+    @Published var consent = Consent() {
+        didSet {
+            saveFamily()
+            if !consent.canWriteUp { cancelAllWriting() } // withdrawn: stop what is already on its way
+        }
+    }
 
     @Published var writing: [UUID: WritingState] = [:]
     var writingTasks: [UUID: Task<Void, Never>] = [:]
@@ -72,7 +77,7 @@ final class Store: ObservableObject {
     }
 
     func deleteEverything() {
-        for id in Array(writing.keys) { cancelWriting(id) }
+        cancelAllWriting()
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.createDirectory(at: interviewsDir, withIntermediateDirectories: true)
         interviews = []
