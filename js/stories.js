@@ -11,8 +11,8 @@ function ensureSelf() {
   save(); return p;
 }
 const hasAudio = (c) => !!(c.blob && c.blob.size);
-const withUrls = (c) => ({ ...c, url: URL.createObjectURL(c.blob), ...(c.photo ? { _photoUrl: URL.createObjectURL(c.photo) } : {}) });
-const dropUrls = (c) => { URL.revokeObjectURL(c.url); if (c._photoUrl) URL.revokeObjectURL(c._photoUrl); };
+const withUrls = (c) => ({ ...c, url: URL.createObjectURL(c.blob), ...(c.photo ? { _photoUrl: URL.createObjectURL(c.photo) } : {}), ...(Array.isArray(c.art) && c.art.length ? { _artUrls: c.art.map((a) => URL.createObjectURL(a.blob)) } : {}) });
+const dropUrls = (c) => { URL.revokeObjectURL(c.url); if (c._photoUrl) URL.revokeObjectURL(c._photoUrl); (c._artUrls || []).forEach((u) => URL.revokeObjectURL(u)); };
 
 // A phone photo is 3 to 12 MB. Keep a 1600px JPEG, about 300 KB, so a family's photos still fit in one backup.
 const PHOTO_MAX = 1600, PHOTO_LIMIT = 8 * 1024 * 1024;

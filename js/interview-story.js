@@ -54,7 +54,7 @@ function writeUp(sid, onStep = () => {}) {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't write the story. Please try again.");
     if (!j.story) throw new Error("There wasn't enough said to make a story. Record a little more and try again.");
     let s = storyFor(sid); if (!s) { s = { id: sid, sid, who, at: parts[0].at }; storiesOf().unshift(s); }
-    Object.assign(s, { title: j.title || (isFreeQ(parts[0].q) ? "" : parts[0].q), text: j.story, made: Date.now(), state: "ai" }); save();
+    Object.assign(s, { title: j.title || (isFreeQ(parts[0].q) ? "" : parts[0].q), text: j.story, quote: j.quote || "", made: Date.now(), state: "ai" }); save();
     return s;
   })();
   writing.set(sid, run); run.finally(() => writing.delete(sid)).catch(() => {});
@@ -95,9 +95,11 @@ function renderStory(box, sid, msg) {
       if (err) body.append($(`<p class="err" role="status">${esc(err)}</p>`));
       const go = $(`<button class="cta" type="button">${err ? "Try again" : "Write up the story"}</button>`); go.onclick = start; body.append(go);
     }
+    if (st && st.text) body.append(artSection(sid, () => renderStory(box, sid)));
     const first = parts[0], ph = $(`<div class="stphoto"></div>`), paintPhoto = () => ph.replaceChildren(photoControls(first, paintPhoto)); paintPhoto(); body.append(ph);
-    const acts = $(`<div><div class="stacts">${st && st.text ? `<button class="btn" type="button" data-a="share">Share</button><button class="btn" type="button" data-a="again">Write it again</button>` : ""}</div><p class="hint" role="status" id="stm"></p></div>`);
+    const acts = $(`<div><div class="stacts">${st && st.text ? `<button class="btn" type="button" data-a="film">Make a film</button><button class="btn" type="button" data-a="share">Share</button><button class="btn" type="button" data-a="again">Write it again</button>` : ""}</div><p class="hint" role="status" id="stm"></p></div>`);
     const sh = acts.querySelector('[data-a="share"]'); if (sh) sh.onclick = async () => { body.querySelector("#stm").textContent = await shareStory({ who, q: st.title || "", text: st.text, blob: parts.length === 1 ? first.blob : null, photo: first.photo }); };
+    const fm = acts.querySelector('[data-a="film"]'); if (fm) fm.onclick = () => filmSheet(sid);
     const ag = acts.querySelector('[data-a="again"]'); if (ag) ag.onclick = () => { if (st.state === "edited" && !confirm("Write it again from the interview? Your edits to this story will be replaced.")) return; start(); };
     body.append(acts);
     const iv = $(`<details class="fold ivlog"${st && st.text ? "" : " open"}><summary>The interview <span class="cnt">${parts.length} ${parts.length === 1 ? "answer" : "answers"}</span></summary><ul class="clips"></ul></details>`);
@@ -115,7 +117,8 @@ function storyList(box, who) {
   items.forEach((it) => {
     if (it.kind === "written") { ul.append(clipRow(it.clip, box)); return; }
     const sub = it.story && it.story.text ? `${it.story.text.split(/\s+/).length} words` : `${it.parts.length} ${it.parts.length === 1 ? "answer" : "answers"} · ready to write up`;
-    const li = $(`<li class="stcard"><button type="button">${it.photo && it.photo._photoUrl ? `<img src="${it.photo._photoUrl}" alt="">` : `<span class="stinit" aria-hidden="true" style="--tint:${tintFor(it.who || "")}">${esc(initial(it.who || "?"))}</span>`}<span class="stmeta"><b>${esc(it.title)}</b><em>${esc(it.who || "")} · ${ago(it.at)} · ${sub}</em></span></button></li>`);
+    const pic = (it.photo && it.photo._photoUrl) || (it.parts && it.parts[0]._artUrls && it.parts[0]._artUrls[0]);
+    const li = $(`<li class="stcard"><button type="button">${pic ? `<img src="${pic}" alt="">` : `<span class="stinit" aria-hidden="true" style="--tint:${tintFor(it.who || "")}">${esc(initial(it.who || "?"))}</span>`}<span class="stmeta"><b>${esc(it.title)}</b><em>${esc(it.who || "")} · ${ago(it.at)} · ${sub}</em></span></button></li>`);
     li.querySelector("button").onclick = () => { storyView = it.sid; renderSit(box); window.scrollTo(0, 0); };
     ul.append(li);
   });

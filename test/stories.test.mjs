@@ -61,7 +61,7 @@ test("the magazine prints photos and photo-only stories, and only safe images", 
   w.eval('clips = [withUrls({ id: "a", q: "Wedding", who: "Mum", at: 1, dur: 0, blob: new Blob([]), text: "", tx: "typed", photo: new Blob([1]) }), withUrls({ id: "b", q: "Bus", who: "Mum", at: 2, dur: 0, blob: new Blob([]), text: "Night bus.", tx: "typed" })]');
   const png = "data:image/png;base64,iVBORw0KGgo=";
   const html = w.eval(`buildMagazine(["a", "b"], { a: ${JSON.stringify(png)} })`);
-  assert.ok(html.includes(`<img src="${png}"`)); assert.match(html, /img-src data:/); assert.match(html, /Written/);
+  assert.ok(html.includes(`src="${png}"`)); assert.match(html, /img-src data:/); assert.match(html, /Written/);
   const evil = w.eval(`buildMagazine(["a", "b"], { a: "data:image/png;base64,AA\\" onerror=\\"x", b: "javascript:alert(1)" })`);
   assert.ok(!evil.includes("onerror")); assert.ok(!evil.includes("javascript:"));
   assert.throws(() => w.eval('buildMagazine(["a"])'), /transcript/, "a photo story needs its photo");
