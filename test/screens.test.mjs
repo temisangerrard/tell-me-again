@@ -28,7 +28,9 @@ test("with stories, Book shows the count and pages, the stories in it, and the m
   assert.ok(box.querySelector(".bookhero .bookcover"), "a cover");
   assert.match(box.querySelector(".bookfacts").textContent, /1 story/);
   assert.equal(box.querySelectorAll(".booklist li").length, 1);
-  assert.ok([...box.querySelectorAll("button")].some((b) => /Make the magazine/.test(b.textContent)));
+  assert.equal(box.querySelector(".bookhero .cta").textContent, "Preview the magazine", "one full-width button under the cover");
+  assert.match(box.querySelector(".booklist .bknum").textContent, /01/, "numbered in magazine order");
+  assert.doesNotMatch(box.textContent, /Extras/);
 }));
 
 test("Family is one page: people, the family, words to spell right, your stories, text size; no avatars, colours, themes or games", () => withApp((w, d) => {

@@ -35,11 +35,17 @@ function renderFamily(box) {
 
   const words = sec("Hearing them right");
   const hint = $(`<label class="field"><span class="lbl">Names and places to spell right</span><input class="inp sm" id="hints" type="text" maxlength="300" autocomplete="off" value="${esc(S.hints || "")}" placeholder="e.g. Onitsha, Adaeze, Nne"></label>`);
-  hint.querySelector("input").oninput = (e) => { S.hints = e.target.value; save(); };
+  // The words learned so far, one chip each, so a wrong one is one tap to drop; the box underneath stays the whole list.
+  const hintList = () => String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const chips = $(`<ul class="words" aria-label="Words it hears right"></ul>`), hin = hint.querySelector("input");
+  const drawWords = () => chips.replaceChildren(...hintList().map((x, i) => { const li = $(`<li>${esc(x)}<button type="button" aria-label="Remove ${esc(x)}">×</button></li>`);
+    li.querySelector("button").onclick = () => { S.hints = hintList().filter((_, k) => k !== i).join(", "); hin.value = S.hints; save(); drawWords(); }; return li; }));
+  hin.oninput = (e) => { S.hints = e.target.value; save(); drawWords(); };
+  drawWords();
   const lang = $(`<label class="field"><span class="lbl">Language they speak</span><select class="inp sm" id="lang"></select></label>`);
   TX_LANGS.forEach(([v, l]) => lang.querySelector("select").append(new Option(l, v, false, S.lang === v)));
   lang.querySelector("select").onchange = (e) => { S.lang = e.target.value; save(); };
-  words.append(hint, lang);
+  words.append(hint, chips, lang);
   const at = $(`<div class="rule"><div class="t"><b>Turn each recording into text as it's saved</b></div><button class="tg" type="button" role="switch" aria-label="Turn each recording into text as it's saved" aria-checked="${!!(S.autoTx && S.consent.transcribe)}"><i></i></button></div>`);
   at.querySelector(".tg").onclick = async (e) => { const sw = e.currentTarget; if (!S.autoTx || !S.consent.transcribe) { if (!S.consent.transcribe && !(await askTxConsent())) return; S.autoTx = true; } else S.autoTx = false; save(); sw.setAttribute("aria-checked", !!(S.autoTx && S.consent.transcribe)); };
   const lr = $(`<div class="rule"><div class="t"><b>Suggest questions from their stories</b><span>Lists the people, places and years in each story to pick what to ask next. Only text is sent.</span></div><button class="tg" type="button" role="switch" aria-label="Suggest questions from their stories" aria-checked="${loreOn()}"><i></i></button></div>`);

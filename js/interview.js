@@ -7,11 +7,12 @@ function runInterview(stream, who, firstQ) {
     let curQ = firstQ, paused = false, ended = false, wake = null, endArm = 0;
     const made = [];
     const ov = $(`<div class="iv" role="dialog" aria-modal="true" aria-label="Interview in progress">
-      <div class="ivtop"><div class="av" aria-hidden="true">${esc(initial(who))}</div><div class="ivwho"><span class="ivstate">Recording</span><b>${esc(who)}</b></div><div class="ivtime" role="timer" aria-label="Time recorded">0:00</div></div>
+      <div class="ivtop"><div class="av" aria-hidden="true">${esc(initial(who))}</div><div class="ivwho"><span class="ivstate">Recording</span><b>${esc(who)}</b></div></div>
       <div class="ivq"><small></small><p class="q" aria-live="polite"></p><p class="tip"></p><div class="fus" role="group" aria-label="If they go quiet"></div></div>
-      <div class="ivbar"><button class="ivnext" type="button">Next question</button><div class="ivrow"><button class="ivpause" type="button">Pause</button><button class="ivend" type="button">Finish</button></div></div></div>`);
+      <div class="ivbar"><button class="ivnext" type="button">Next question</button><div class="ivrow"><button class="ivpause" type="button">Pause</button><div class="ivlevel"><span class="ivmeter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="ivtime" role="timer" aria-label="Time recorded">0:00</span></div><button class="ivend" type="button">Finish</button></div></div></div>`);
     document.body.append(ov); document.body.classList.add("lock");
     const $q = (s) => ov.querySelector(s), t0 = Date.now(); let pausedTotal = 0, pausedSince = 0;
+    const stopMeter = levelMeter(stream, [...ov.querySelectorAll(".ivmeter i")], () => paused); // the bars move only when the microphone hears something
 
     const paint = () => {
       const ch = curQ && CHAPTERS.find((c) => c.id === curQ.c), fu = curQ ? (curQ.f && curQ.f.length ? curQ.f : FOLLOWUPS.slice(0, 3)) : [];
@@ -33,7 +34,7 @@ function runInterview(stream, who, firstQ) {
       rec.cut(curQ ? curQ.q : null); save(); paint();
     };
     async function finish() {
-      if (ended) return; ended = true; clearInterval(clock);
+      if (ended) return; ended = true; clearInterval(clock); stopMeter();
       if (curQ) S.asked.push(curQ.q);
       const r = await rec.stop(); made.push(...r.made); save();
       stream.getTracks().forEach((t) => t.stop()); live = null; try { wake && wake.release(); } catch {}

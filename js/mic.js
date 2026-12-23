@@ -24,3 +24,24 @@ function micMessage(e, state) {
   if (n === "NotReadableError" || n === "AbortError") return "Another app is using the microphone. End any phone or video call, then try again.";
   return "We couldn't start the microphone. Try again.";
 }
+// A live sound level for the recording screen: five bars, loudest in the middle, flat while paused or silent.
+// Returns the function that stops it. Without Web Audio (or a real microphone stream) the bars stay still.
+function levelMeter(stream, bars, off = () => false) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !stream || typeof stream.getAudioTracks !== "function" || !bars.length) return () => {};
+  let ctx, raf = 0;
+  try {
+    ctx = new AC(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize), shape = [0.45, 0.75, 1, 0.75, 0.45];
+    const tick = () => {
+      an.getByteTimeDomainData(buf); let sum = 0; for (const v of buf) { const x = (v - 128) / 128; sum += x * x; }
+      const lvl = off() ? 0 : Math.min(1, Math.sqrt(sum / buf.length) * 5);
+      bars.forEach((b, i) => { b.style.transform = `scaleY(${Math.max(0.12, lvl * shape[i % shape.length]).toFixed(2)})`; });
+      raf = requestAnimationFrame(tick);
+    };
+    const wake = () => { if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {}); };
+    wake(); document.addEventListener("pointerdown", wake, { once: true }); // Safari can start it suspended until the next tap
+    tick();
+  } catch { return () => {}; }
+  return () => { cancelAnimationFrame(raf); bars.forEach((b) => { b.style.transform = ""; }); try { const p = ctx.close(); if (p && p.catch) p.catch(() => {}); } catch {} };
+}
