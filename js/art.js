@@ -54,7 +54,7 @@ function artSection(sid, onChange) {
   });
   if (art.length < ART_MAX) {
     const go = $(`<button class="${art.length ? "btn" : "cta"}" type="button">${art.length ? "Draw more" : "Draw pictures from this story"}</button>`);
-    const note = $(`<p class="hint">${art.length ? `Painted from ${esc(who ? who + "'s" : "their")} words.` : `Paintings of the moments ${esc(who || "they")} described. About half a minute.`}</p>`);
+    const note = $(`<p class="hint">${art.length ? `Painted from ${esc(who ? who + "'s" : "their")} words.` : ""}</p>`);
     const busy = () => { go.disabled = true; go.textContent = "Painting…"; box.classList.add("painting"); };
     go.onclick = async () => {
       if (!(await canWriteUp())) return;
@@ -62,7 +62,7 @@ function artSection(sid, onChange) {
       try { await drawStory(sid); onChange(); } catch (e) { err.textContent = e.message; go.disabled = false; go.textContent = art.length ? "Draw more" : "Draw pictures from this story"; box.classList.remove("painting"); }
     };
     if (drawing.has(sid)) { busy(); drawing.get(sid).then(onChange, (e) => { err.textContent = e.message; }); }
-    box.append(go, note);
+    box.append(go); if (art.length) box.append(note);
   }
   return box;
 }

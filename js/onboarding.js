@@ -187,7 +187,10 @@ function topicsStep() {
 
 function inviteStep() {
   const el = screen(6, "Whose stories do you want to keep?", "", ``, "Done");
-  peopleEditor(el.querySelector(".content"));
+  peopleEditor(el.querySelector(".content"), { born: true });
+  const town = $(`<label class="field" style="margin-top:28px"><span class="lbl">Where the family comes from</span>
+    <input class="inp sm" id="town" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(S.town)}" placeholder="e.g. ${pick(PLACE)}"></label>`);
+  el.querySelector(".content").append(town); town.querySelector("input").oninput = (e) => { S.town = e.target.value.trim(); save(); };
   el.querySelector("#n").onclick = () => { reseat(); go(7); };
 }
 

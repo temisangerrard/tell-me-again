@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { app } from "./app.mjs";
+import { readFileSync } from "node:fs";
+const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 import { storyPrompt, parseStory, SYS_STORY, parseNames, SYS_NAMES } from "../src/story.js";
 
 async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w, a.w.document); } finally { await a.close(); } }
@@ -243,3 +245,16 @@ test("family background goes out only under consent that described it, and never
   assert.equal(w.eval("familyRoots()"), ""); assert.doesNotMatch(w.eval("txNames()"), /Igbo|Adaeze/); assert.equal(J(w, 'artContext("Mum").born'), 0);
   assert.equal(w.eval("rootsOk()"), false, "older consent asks again before writing");
 }));
+
+test("the names check skips names the family already spelled and words it is sure of", () => {
+  const out = '{"names":[{"heard":"a niche","kind":"place","guess":"a niche","doubt":true},{"heard":"Ngozi","kind":"person","guess":"Ngozi","doubt":false},{"heard":"Ob Bono","kind":"word","guess":"Ogbono","doubt":false},{"heard":"Mum","kind":"person","guess":"Mum"}]}';
+  const n = parseNames(out, "I grew up in a niche. Ngozi. Ob Bono. Mum said", "Mum, Ada");
+  assert.deepEqual(n.map((x) => x.heard), ["a niche", "Ob Bono"]);
+  assert.match(SYS_NAMES, /"doubt"/);
+});
+
+test("the story screen says whose words they are, with no helper lines", () => {
+  const s = read("js/interview-story.js"), a = read("js/art.js");
+  assert.doesNotMatch(s, /Check the names and places\./); assert.doesNotMatch(a, /About half a minute/);
+  assert.match(s, /esc\(who\) \+ "'s"/);
+});

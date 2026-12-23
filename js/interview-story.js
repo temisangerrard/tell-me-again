@@ -123,12 +123,12 @@ function renderStory(box, sid, msg) {
       title.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
       const text = $(`<textarea class="sttext" aria-label="The story. You can edit it."></textarea>`); text.value = st.text;
       const fit = () => { for (const t of [title, text]) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; } };
-      const note = $(`<p class="txs">${st.state === "edited" ? "Edited by you." : "Written from the interview. Check the names and places."}</p>`);
+      const note = $(`<p class="txs">${st.state === "edited" ? "Edited by you." : ""}</p>`);
       title.oninput = () => { title.value = title.value.replace(/\n/g, " "); fit(); st.title = title.value; st.state = "edited"; note.textContent = "Edited by you."; save(); };
       text.oninput = () => { st.text = text.value; st.state = "edited"; note.textContent = "Edited by you."; fit(); save(); };
       body.append(title, text, note); requestAnimationFrame(fit);
     } else {
-      body.append($(`<div class="stempty"><h2>${parts.length} ${parts.length === 1 ? "answer" : "answers"} from ${esc(who || "this interview")}</h2><p class="para">Write them up as one story, in ${esc(who || "their")} own words.</p></div>`));
+      body.append($(`<div class="stempty"><h2>${parts.length} ${parts.length === 1 ? "answer" : "answers"} from ${esc(who || "this interview")}</h2><p class="para">One story, in ${who ? esc(who) + "'s" : "their"} own words.</p></div>`));
       if (err) body.append($(`<p class="err" role="status">${esc(err)}</p>`));
       const go = $(`<button class="cta" type="button">${err ? "Try again" : "Write up the story"}</button>`); go.onclick = start; body.append(go);
     }
