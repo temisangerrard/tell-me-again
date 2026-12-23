@@ -22,16 +22,17 @@ async function cancelClipEdits() {
   pendingClipEdits.clear(); await Promise.allSettled([...clipWrites]);
 }
 // Where the family comes from, in their own words: "Igbo, Nigerian; lives in London".
-const familyRoots = () => [(S.heritage || []).join(", "), S.town ? `lives in ${S.town}` : ""].filter(Boolean).join("; ").slice(0, 160);
+const familyRoots = () => rootsOk() ? [(S.heritage || []).join(", "), S.town ? `comes from ${S.town}` : ""].filter(Boolean).join("; ").slice(0, 160) : "";
 // Names and places the family's stories already mention, most mentioned first (from lore, when it's on).
 function loreNames() {
+  if (!loreOn() || !rootsOk()) return []; // lore withdrawn, or consent given before this use was described
   const n = new Map(), add = (x) => { x = String(x || "").trim(); if (x) n.set(x, (n.get(x) || 0) + 1); };
   Object.values((S.lore && S.lore.clips) || {}).forEach((e) => { (e.people || []).forEach((p) => add(p.n)); (e.places || []).forEach(add); });
   return [...n].sort((a, b) => b[1] - a[1]).map(([k]) => k);
 }
 // Hints first, then people, home, roots and family, then what the stories have mentioned; trimmed whole, never mid-name.
 const txNames = () => {
-  const all = [...new Set([...String(S.hints || "").split(","), ...(S.people || []).map((x) => x.n), S.elder.name, ...S.seats.slice(2), S.me.name, S.town, ...(S.heritage || []), famName(S.name), ...loreNames()].map((x) => String(x || "").trim()).filter(Boolean))];
+  const all = [...new Set([...String(S.hints || "").split(","), ...(S.people || []).map((x) => x.n), S.elder.name, ...S.seats.slice(2), S.me.name, S.town, ...(rootsOk() ? S.heritage || [] : []), famName(S.name), ...loreNames()].map((x) => String(x || "").trim()).filter(Boolean))];
   let out = ""; for (const x of all) { const t = out ? out + ", " + x : x; if (t.length > 170) break; out = t; } return out;
 };
 async function transcribeClip(c) {

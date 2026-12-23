@@ -34,7 +34,7 @@ function storyItems(who) {
   return [...interviews, ...typed].sort((a, b) => b.at - a.at);
 }
 
-async function canWriteUp() { return (S.consent.transcribe && S.consent.write) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
+async function canWriteUp() { return (S.consent.transcribe && rootsOk()) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
 // Names: the few words speech-to-text gets wrong and only the family knows. Fixed once, they go into the words, the story,
 // and the names list every later recording is heard with.
 const nameRe = (heard) => new RegExp(`(^|[^\\p{L}\\p{N}])(${heard.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")})(?=[^\\p{L}\\p{N}]|$)`, "giu");

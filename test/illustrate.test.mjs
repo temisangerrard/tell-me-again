@@ -11,7 +11,7 @@ test("every picture shares one setting and one cast, so the set matches", () => 
 });
 
 test("the painter is told the storyteller's era and the family background", () => {
-  const p = scenePrompt({ title: "Only the Rain", who: "Mum", rel: "parent", born: 1958, roots: "Igbo; lives in London", text: "I grew up near the market." });
-  assert.match(p, /born about 1958, so a child around 1963 to 1973/); assert.match(p, /Family background: Igbo; lives in London/); assert.match(p, /the asker's parent/);
+  const p = scenePrompt({ title: "Only the Rain", who: "Mum", rel: "parent", born: 1958, roots: "Igbo; comes from London", text: "I grew up near the market." });
+  assert.match(p, /born about 1958, so a child around 1963 to 1973/); assert.match(p, /Family background: Igbo; comes from London/); assert.match(p, /the asker's parent/);
   assert.match(scenePrompt({ text: "x", born: "nonsense" }), /Storyteller's age: \(not given\)/);
 });

@@ -8,7 +8,7 @@ const drawing = new Map(); // sid -> the drawing in progress
 // What the painter needs to keep the pictures true to the family: how the storyteller is related, when they were born, where the family comes from.
 function artContext(who) {
   const p = (S.people || []).find((x) => x.n === who), born = (p && p.born) || (S.elder && S.elder.name === who ? S.elder.born : "");
-  return { rel: p && p.rel !== SELF ? p.rel || "" : "", born: /^\d{4}$/.test(String(born || "")) ? Number(born) : 0, roots: familyRoots() };
+  return { rel: p && p.rel !== SELF ? p.rel || "" : "", born: rootsOk() && /^\d{4}$/.test(String(born || "")) ? Number(born) : 0, roots: familyRoots() };
 }
 
 function b64Blob(b64, type) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], { type }); }
