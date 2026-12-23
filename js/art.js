@@ -5,6 +5,11 @@ const ART_MAX = 6;
 const artHost = (sid) => interviewClips(sid)[0] || null;
 const artOf = (sid) => { const c = artHost(sid); return c && Array.isArray(c.art) ? c.art.map((a, i) => ({ ...a, url: (c._artUrls || [])[i] })) : []; };
 const drawing = new Map(); // sid -> the drawing in progress
+// What the painter needs to keep the pictures true to the family: how the storyteller is related, when they were born, where the family comes from.
+function artContext(who) {
+  const p = (S.people || []).find((x) => x.n === who), born = (p && p.born) || (S.elder && S.elder.name === who ? S.elder.born : "");
+  return { rel: p && p.rel !== SELF ? p.rel || "" : "", born: rootsOk() && /^\d{4}$/.test(String(born || "")) ? Number(born) : 0, roots: familyRoots() };
+}
 
 function b64Blob(b64, type) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Blob([u], { type }); }
 function setArt(c, art) {
@@ -19,7 +24,7 @@ function drawStory(sid) {
     if (!st || !st.text || !host) throw new Error("Write up the story first.");
     const have = host.art || [];
     if (have.length >= ART_MAX) throw new Error(`A story can have ${ART_MAX} pictures. Remove one to draw another.`);
-    let r; try { r = await fetch("/api/illustrate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: st.title || "", who: st.who || "", text: st.text, count: Math.min(3, ART_MAX - have.length) }) }); }
+    let r; try { r = await fetch("/api/illustrate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: st.title || "", who: st.who || "", ...artContext(st.who), text: st.text, count: Math.min(3, ART_MAX - have.length) }) }); }
     catch { throw new Error("You're offline. Draw the pictures when you're back online."); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "The pictures didn't come out. Please try again.");
     const fresh = [];

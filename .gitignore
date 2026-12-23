@@ -6,3 +6,9 @@ node_modules/
 .agents/
 .claude/
 skills-lock.json
+
+# local secrets, never committed
+.dev.vars
+.dev.vars.*
+.env
+.env.*

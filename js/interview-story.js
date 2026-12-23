@@ -34,8 +34,42 @@ function storyItems(who) {
   return [...interviews, ...typed].sort((a, b) => b.at - a.at);
 }
 
-async function canWriteUp() { return (S.consent.transcribe && S.consent.write) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
-function writeUp(sid, onStep = () => {}) {
+async function canWriteUp() { return (S.consent.transcribe && rootsOk()) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
+// Names: the few words speech-to-text gets wrong and only the family knows. Fixed once, they go into the words, the story,
+// and the names list every later recording is heard with.
+const nameRe = (heard) => new RegExp(`(^|[^\\p{L}\\p{N}])(${heard.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")})(?=[^\\p{L}\\p{N}]|$)`, "giu");
+async function applyNameFixes(sid, fixes) {
+  const parts = interviewClips(sid);
+  for (const c of parts) {
+    if (!c.text) continue; let t = c.text;
+    for (const f of fixes) t = t.replace(nameRe(f.heard), (_, pre) => pre + f.to);
+    if (t !== c.text) { c.text = t; c.tx = "edited"; try { await saveClip(c); } catch {} }
+  }
+  const have = String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const add = fixes.map((f) => f.to).filter((x) => !have.some((h) => h.toLowerCase() === x.toLowerCase()));
+  if (add.length) { S.hints = [...new Set([...add, ...have])].join(", ").slice(0, 300); save(); }
+}
+async function findNames(sid) {
+  const parts = interviewClips(sid), who = parts[0] && parts[0].who || "", pr = (S.people || []).find((p) => p.n === who);
+  const qa = parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() }));
+  try {
+    const r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ task: "names", who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", asker: (S.me && S.me.name) || "", roots: familyRoots(), names: txNames(), qa }) });
+    const j = await r.json().catch(() => ({})); return r.ok && Array.isArray(j.names) ? j.names : [];
+  } catch { return []; } // no names check offline; the story is still written
+}
+// The screen: each word as it was heard, a few words around it, and a box with the best guess. Resolves with what changed.
+function checkNames(box, items, sid) {
+  return new Promise((res) => {
+    const all = interviewClips(sid).map((c) => c.text || "").join(" ");
+    const around = (h) => { const m = nameRe(h).exec(all); if (!m) return ""; const i = m.index + m[1].length, a = all.slice(Math.max(0, i - 40), i).replace(/^\S*\s/, ""), b = all.slice(i + m[2].length, i + m[2].length + 40).replace(/\s\S*$/, ""); return `…${esc(a)}<b>${esc(m[2])}</b>${esc(b)}…`; };
+    const label = { person: "Name", place: "Place", word: "Word" };
+    const el = $(`<div class="namecheck"><h2>Check the names</h2><p class="para">Fix any that came out wrong. Your spelling goes into the story and every recording after.</p><ul></ul><button class="cta" type="button">Write the story</button></div>`);
+    items.forEach((x, i) => el.querySelector("ul").append($(`<li><label for="nc${i}"><span class="k">${label[x.kind] || "Word"}</span><span class="ctx">${around(x.heard)}</span></label><input class="inp sm" id="nc${i}" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(x.guess || x.heard)}"></li>`)));
+    el.querySelector(".cta").onclick = () => res(items.map((x, i) => ({ heard: x.heard, to: el.querySelector(`#nc${i}`).value.trim().replace(/\s+/g, " ") })).filter((f) => f.to && f.to !== f.heard));
+    box.replaceChildren(el); const first = el.querySelector("input"); if (first) first.focus({ preventScroll: true });
+  });
+}
+function writeUp(sid, onStep = () => {}, check = null) {
   if (writing.has(sid)) return writing.get(sid);
   const run = (async () => {
     const parts = interviewClips(sid); if (!parts.length) throw new Error("This interview has no recordings.");
@@ -45,11 +79,12 @@ function writeUp(sid, onStep = () => {}) {
       if (txBusy.has(c.id)) continue; txBusy.add(c.id);
       try { await transcribeClip(c); } finally { txBusy.delete(c.id); }
     }
+    if (!parts.some((c) => c.text && c.text.trim())) throw new Error("We couldn't hear any speech in this interview. Record a little more and try again.");
+    if (check) { onStep("Looking for names"); const found = await findNames(sid); if (found.length) { const fixes = await check(found); if (fixes.length) await applyNameFixes(sid, fixes); } }
     const qa = parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() }));
-    if (!qa.length) throw new Error("We couldn't hear any speech in this interview. Record a little more and try again.");
     onStep(`Writing ${who ? who + "'s" : "the"} story`);
     const pr = (S.people || []).find((p) => p.n === who);
-    let r; try { r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", names: txNames(), qa }) }); }
+    let r; try { r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", asker: pr && pr.rel === SELF ? "" : (S.me && S.me.name) || "", roots: familyRoots(), names: txNames(), qa }) }); }
     catch { throw new Error("You're offline. The recordings are safe; write up the story when you're back online."); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't write the story. Please try again.");
     if (!j.story) throw new Error("There wasn't enough said to make a story. Record a little more and try again.");
@@ -76,7 +111,9 @@ function renderStory(box, sid, msg) {
     if (!(await canWriteUp())) { paint(); return; }
     const w = $(`<div class="writing" role="status" aria-live="polite"><div class="pen" aria-hidden="true"></div><h2>Writing up ${esc(who ? who + "'s" : "the")} story</h2><p class="step">Getting ready</p></div>`);
     body.replaceChildren(w);
-    try { await writeUp(sid, (t) => { w.querySelector(".step").textContent = t; }); if (box.isConnected && storyView === sid) renderStory(box, sid); }
+    const spinner = [...w.childNodes];
+    const check = async (items) => { const fixes = await checkNames(w, items, sid); w.replaceChildren(...spinner); return fixes; };
+    try { await writeUp(sid, (t) => { const s = w.querySelector(".step"); if (s) s.textContent = t; }, check); if (box.isConnected && storyView === sid) renderStory(box, sid); }
     catch (e) { if (box.isConnected && storyView === sid) paint(e.message); }
   };
   function paint(err) {

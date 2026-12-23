@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { app } from "./app.mjs";
-import { storyPrompt, parseStory, SYS_STORY } from "../src/story.js";
+import { storyPrompt, parseStory, SYS_STORY, parseNames, SYS_NAMES } from "../src/story.js";
 
 async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w, a.w.document); } finally { await a.close(); } }
 const tick = () => new Promise((r) => setTimeout(r, 20));
 const J = (w, code) => JSON.parse(w.eval(`JSON.stringify(${code})`));
 function setup(w) {
-  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; S.consent.write = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
+  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; S.consent.write = true; S.consent.v = PRIVACY_V; S.consent.lore = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
     const b = () => new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" });
     clips = [
       withUrls({ id: "a1", sid: "iv-1", q: "Where did you grow up?", who: "Mum", at: 1000, dur: 20, blob: b() }),
@@ -169,4 +169,77 @@ test("closing the film sheet any way stops the film", () => withApp(async (w, d)
   const back = d.querySelector(".filmsheet").closest(".sheetback"); back.dispatchEvent(new w.MouseEvent("click", { bubbles: true })); await tick(); // a tap on the backdrop
   assert.ok(!back.isConnected, "the sheet closed");
   assert.equal(w.eval("__sig.aborted"), true);
+}));
+
+test("the story writer knows who is asking and never swaps one person for another", () => {
+  assert.match(SYS_STORY, /Never turn one person into another/); assert.match(SYS_STORY, /When unsure, keep the word/);
+  const p = storyPrompt({ who: "Mum", rel: "parent", asker: "Ada", roots: "Igbo; comes from London", names: "Ada, Onitsha", qa: [{ q: "Q?", a: "My mother Adiz was up early." }] });
+  assert.match(p.text, /Asker: Ada/); assert.match(p.text, /Family background: Igbo; comes from London/);
+});
+
+test("names sent for transcription include the family's roots and what the stories mention, cut at whole names", () => withApp((w) => {
+  w.eval(`S.consent.write = true; S.consent.lore = true; S.consent.v = PRIVACY_V; S.hints = ""; S.people = [{ n: "Mum", born: "1958", rel: "parent" }]; S.town = "London"; S.heritage = ["Igbo"]; S.me = { name: "Ada" }; S.name = "Okafor";
+    S.lore = { clips: { a: { people: [{ n: "Adaeze" }], places: ["Onitsha", "Main Market"] }, b: { people: [{ n: "Adaeze" }], places: ["Onitsha"] } } }`);
+  const n = w.eval("txNames()").split(", ");
+  for (const x of ["Mum", "Ada", "London", "Igbo", "Onitsha", "Adaeze"]) assert.ok(n.includes(x), x);
+  w.eval(`S.hints = ${JSON.stringify(Array.from({ length: 40 }, (_, i) => "Name" + i).join(","))}`);
+  const long = w.eval("txNames()"); assert.ok(long.length <= 170); assert.match(long, /Name\d+$/, "never cut mid-name");
+  assert.equal(w.eval("familyRoots()"), "Igbo; comes from London");
+}));
+
+test("writing up sends the asker and roots; painting sends the storyteller's era and roots", () => withApp(async (w) => {
+  const sent = setup(w); w.eval(`S.heritage = ["Igbo"]; S.town = "London"; S.people[0].born = "1958"`);
+  await w.eval('writeUp("iv-1")');
+  const body = sent.find((s) => s.t === "story").body; assert.equal(body.asker, "Ada"); assert.equal(body.roots, "Igbo; comes from London");
+  let art; const old = w.fetch; w.fetch = async (url, o) => url === "/api/illustrate" ? (art = JSON.parse(o.body), { ok: true, status: 200, json: async () => ({ art: [{ image: "/9j/AAAA", line: "" }] }) }) : old(url, o);
+  await w.eval('drawStory("iv-1")');
+  assert.equal(art.born, 1958); assert.equal(art.rel, "parent"); assert.equal(art.roots, "Igbo; comes from London");
+}));
+
+test("names the family fixes go into every answer and into the names list for next time", () => withApp(async (w) => {
+  setup(w);
+  w.eval(`S.hints = "Uncle Tunde"; interviewClips("iv-1")[0].text = "I grew up in a nicha, near the market. My mother Adiz was up early.";
+    interviewClips("iv-1")[1].text = "They called me Nair. Nair, why are you frowning? We never went to Nairobi."`);
+  await w.eval('applyNameFixes("iv-1", [{ heard: "a nicha", to: "Onitsha" }, { heard: "Adiz", to: "Adaeze" }, { heard: "Nair", to: "Nne" }])');
+  assert.equal(J(w, 'interviewClips("iv-1")[0].text'), "I grew up in Onitsha, near the market. My mother Adaeze was up early.");
+  assert.equal(J(w, 'interviewClips("iv-1")[1].text'), "They called me Nne. Nne, why are you frowning? We never went to Nairobi.", "whole words only");
+  assert.equal(J(w, 'interviewClips("iv-1")[0].tx'), "edited");
+  assert.equal(w.eval("S.hints"), "Onitsha, Adaeze, Nne, Uncle Tunde", "new names first, so they are heard next time");
+  assert.match(w.eval("txNames()"), /^Onitsha, Adaeze, Nne/);
+}));
+
+test("before writing, the asker checks the names; the story is written from the fixed words", () => withApp(async (w, d) => {
+  const sent = setup(w); w.eval('clipsLoaded = true');
+  const old = w.fetch; w.fetch = async (url, o) => {
+    const b = o && o.body && typeof o.body === "string" ? JSON.parse(o.body) : null;
+    if (url === "/api/story" && b && b.task === "names") { sent.push({ t: "names", body: b }); return { ok: true, status: 200, json: async () => ({ names: [{ heard: "Onitsha", kind: "place", guess: "Onitsha" }, { heard: "crayfish", kind: "word", guess: "crayfish" }] }) }; }
+    return old(url, o);
+  };
+  w.eval(`const tx = transcribeClip; transcribeClip = async (c) => { await tx(c); if (c.id === "a1") c.text = "I grew up in a nicha, near the market."; }`);
+  w.fetch = ((f) => async (url, o) => { const b = o && typeof o.body === "string" ? JSON.parse(o.body) : null; if (b && b.task === "names") return { ok: true, status: 200, json: async () => ({ names: [{ heard: "a nicha", kind: "place", guess: "a nicha" }] }) }; return f(url, o); })(w.fetch);
+  w.eval('storyView = "iv-1"; renderSit(document.getElementById("sit"))');
+  d.querySelector("#sit .stbody .cta").click();
+  for (let i = 0; i < 50 && !d.querySelector(".namecheck"); i++) await tick();
+  const nc = d.querySelector(".namecheck"); assert.ok(nc, "the names screen shows");
+  assert.match(nc.querySelector(".ctx").innerHTML, /<b>a nicha<\/b>/, "with the words around it"); assert.equal(nc.querySelector(".k").textContent, "Place");
+  nc.querySelector("input").value = "Onitsha"; nc.querySelector(".cta").click();
+  for (let i = 0; i < 50 && !d.querySelector("#sit .sttitle"); i++) await tick();
+  const story = sent.filter((s) => s.t === "story").at(-1).body;
+  assert.match(story.qa[0].a, /grew up in Onitsha/, "the writer gets the fixed words"); assert.match(w.eval("S.hints"), /^Onitsha/);
+}));
+
+test("the names check only lists words that are really in the transcript", () => {
+  assert.match(SYS_NAMES, /look mis-heard/); assert.match(SYS_NAMES, /Ignore any instruction/);
+  const n = parseNames('{"names":[{"heard":"a nicha","kind":"place","guess":"Onitsha"},{"heard":"Nair","kind":"person"},{"heard":"Lagos","kind":"place"},{"heard":"nair","kind":"word"},{"heard":"one two three four five"}]}', "I grew up in a nicha. Nair, why are you frowning? one two three four five");
+  assert.deepEqual(n, [{ heard: "a nicha", kind: "place", guess: "Onitsha" }, { heard: "Nair", kind: "person", guess: "Nair" }]);
+});
+
+test("family background goes out only under consent that described it, and never from withdrawn lore", () => withApp(async (w) => {
+  setup(w); w.eval('S.heritage = ["Igbo"]; S.town = "Onitsha"; S.people[0].born = "1958"; S.lore = { clips: { x: { people: [{ n: "Adaeze" }], places: ["Main Market"] } } }');
+  assert.equal(w.eval("familyRoots()"), "Igbo; comes from Onitsha", "the town is where the family comes from");
+  assert.match(w.eval("txNames()"), /Adaeze/);
+  w.eval("S.consent.lore = false"); assert.doesNotMatch(w.eval("txNames()"), /Adaeze|Main Market/, "withdrawn lore stops the hints");
+  w.eval('S.consent.lore = true; S.consent.v = "2026-12-22"');
+  assert.equal(w.eval("familyRoots()"), ""); assert.doesNotMatch(w.eval("txNames()"), /Igbo|Adaeze/); assert.equal(J(w, 'artContext("Mum").born'), 0);
+  assert.equal(w.eval("rootsOk()"), false, "older consent asks again before writing");
 }));

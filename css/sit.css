@@ -191,3 +191,9 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .filmparts input { margin-top:5px; } .filmparts span { display:grid; gap:2px; } .filmparts em { font-style:normal; color:var(--muted); font-size:.9rem; }
 .filmprog { margin:24px 0; } .filmprog .bar { height:10px; border-radius:99px; background:var(--surface2); overflow:hidden; } .filmprog .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .4s; }
 .filmdone video { width:100%; max-height:60vh; border-radius:16px; background:#000; margin:16px 0; }
+.namecheck { text-align:left; padding:8px 0 24px; }
+.namecheck h2 { font:800 1.7rem/1.1 var(--display); margin:8px 0 6px; }
+.namecheck ul { list-style:none; padding:0; margin:18px 0; display:grid; gap:14px; }
+.namecheck li { display:grid; gap:6px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.namecheck .k { display:block; font:700 .72rem var(--display); letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
+.namecheck .ctx { display:block; color:var(--muted); font:italic 1rem/1.4 Georgia,serif; } .namecheck .ctx b { color:var(--text); font-style:normal; }
