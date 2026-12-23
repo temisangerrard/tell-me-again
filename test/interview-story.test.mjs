@@ -170,3 +170,28 @@ test("closing the film sheet any way stops the film", () => withApp(async (w, d)
   assert.ok(!back.isConnected, "the sheet closed");
   assert.equal(w.eval("__sig.aborted"), true);
 }));
+
+test("the story writer knows who is asking and never swaps one person for another", () => {
+  assert.match(SYS_STORY, /Never turn one person into another/); assert.match(SYS_STORY, /When unsure, keep the word/);
+  const p = storyPrompt({ who: "Mum", rel: "parent", asker: "Ada", roots: "Igbo; lives in London", names: "Ada, Onitsha", qa: [{ q: "Q?", a: "My mother Adiz was up early." }] });
+  assert.match(p.text, /Asker: Ada/); assert.match(p.text, /Family background: Igbo; lives in London/);
+});
+
+test("names sent for transcription include the family's roots and what the stories mention, cut at whole names", () => withApp((w) => {
+  w.eval(`S.hints = ""; S.people = [{ n: "Mum", born: "1958", rel: "parent" }]; S.town = "London"; S.heritage = ["Igbo"]; S.me = { name: "Ada" }; S.name = "Okafor";
+    S.lore = { clips: { a: { people: [{ n: "Adaeze" }], places: ["Onitsha", "Main Market"] }, b: { people: [{ n: "Adaeze" }], places: ["Onitsha"] } } }`);
+  const n = w.eval("txNames()").split(", ");
+  for (const x of ["Mum", "Ada", "London", "Igbo", "Onitsha", "Adaeze"]) assert.ok(n.includes(x), x);
+  w.eval(`S.hints = ${JSON.stringify(Array.from({ length: 40 }, (_, i) => "Name" + i).join(","))}`);
+  const long = w.eval("txNames()"); assert.ok(long.length <= 170); assert.match(long, /Name\d+$/, "never cut mid-name");
+  assert.equal(w.eval("familyRoots()"), "Igbo; lives in London");
+}));
+
+test("writing up sends the asker and roots; painting sends the storyteller's era and roots", () => withApp(async (w) => {
+  const sent = setup(w); w.eval(`S.heritage = ["Igbo"]; S.town = "London"; S.people[0].born = "1958"`);
+  await w.eval('writeUp("iv-1")');
+  const body = sent.find((s) => s.t === "story").body; assert.equal(body.asker, "Ada"); assert.equal(body.roots, "Igbo; lives in London");
+  let art; const old = w.fetch; w.fetch = async (url, o) => url === "/api/illustrate" ? (art = JSON.parse(o.body), { ok: true, status: 200, json: async () => ({ art: [{ image: "/9j/AAAA", line: "" }] }) }) : old(url, o);
+  await w.eval('drawStory("iv-1")');
+  assert.equal(art.born, 1958); assert.equal(art.rel, "parent"); assert.equal(art.roots, "Igbo; lives in London");
+}));

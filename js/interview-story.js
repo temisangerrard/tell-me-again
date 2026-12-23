@@ -49,7 +49,7 @@ function writeUp(sid, onStep = () => {}) {
     if (!qa.length) throw new Error("We couldn't hear any speech in this interview. Record a little more and try again.");
     onStep(`Writing ${who ? who + "'s" : "the"} story`);
     const pr = (S.people || []).find((p) => p.n === who);
-    let r; try { r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", names: txNames(), qa }) }); }
+    let r; try { r = await fetch("/api/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ who, rel: pr && pr.rel !== SELF ? pr.rel || "" : "", asker: pr && pr.rel === SELF ? "" : (S.me && S.me.name) || "", roots: familyRoots(), names: txNames(), qa }) }); }
     catch { throw new Error("You're offline. The recordings are safe; write up the story when you're back online."); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't write the story. Please try again.");
     if (!j.story) throw new Error("There wasn't enough said to make a story. Record a little more and try again.");
