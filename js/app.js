@@ -17,7 +17,7 @@ function home() {
   const f = famName(S.name);
   const el = $(`<div class="roomwrap">
     <header class="rhead"><div class="tile">${esc(initial(f))}</div><div class="who"><b>The ${esc(f)} family</b><span>${S.town ? esc(S.town) : ""}</span></div>
-</header>
+<button type="button" class="btn account-link">Account</button></header>
     <section id="sit" role="tabpanel" aria-labelledby="t-sit"></section>
     <section id="make" role="tabpanel" aria-labelledby="t-make" hidden></section>
     <section id="family" role="tabpanel" aria-labelledby="t-family" hidden></section></div>`);
@@ -38,6 +38,12 @@ function home() {
     t.onclick = () => show(t);
     t.onkeydown = (e) => { const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (j !== undefined) { e.preventDefault(); show(tabs[(j + tabs.length) % tabs.length], true); } };
   });
+  el.querySelector(".account-link").onclick = () => {
+    const family = bar.querySelector("#t-family");
+    if (family.getAttribute("aria-selected") !== "true") family.click();
+    window.scrollTo(0, 0);
+    el.querySelector("#family button")?.focus();
+  };
   const start = tabs.find((t) => t.dataset.t === tabNow);
   if (start && tabNow !== "sit") show(start); else { tabNow = "sit"; renderSit(el.querySelector("#sit")); }
 }

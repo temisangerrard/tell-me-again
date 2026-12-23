@@ -72,6 +72,8 @@ npx wrangler deploy
 
 ## Tasks still to do
 
+- [x] Expose account and installation controls, cache the offline shell on first visit and give the Stories name field a full row.
+
 - [x] Review individual sources and compose an A5 memoir (written with AI after consent, or arranged on the device) or reviewed interview from the Book tab. See `docs/memoir.md`.
 
 Roughly in priority order.

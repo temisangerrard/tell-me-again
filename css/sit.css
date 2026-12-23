@@ -201,3 +201,10 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .owntell { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; margin-top:18px; }
 .storiesall { margin-top:28px; }
 .first .padd { flex-wrap:wrap; } .first .padd .rel { flex:1 1 9em; }
+
+.first .padd { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.first .padd .inp { grid-column:1 / -1; width:100%; }
+.first .padd .rel { max-width:none; width:100%; min-height:44px; font-size:1rem; }
+@media (max-width: 380px) {
+  .first .padd { grid-template-columns:minmax(0,1fr); }
+}
