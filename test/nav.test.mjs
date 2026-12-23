@@ -61,3 +61,10 @@ test("the games are gone: three tabs, no game code, and no room or call endpoint
   assert.doesNotMatch(worker, /\/api\/rooms|\/api\/ice|ROOMS\./);
   assert.match(cfg, /"deleted_classes": \["Room"\]/, "the room class is retired with a migration, not just dropped");
 });
+
+test("styles the Family switches and error text used to borrow from the game stylesheets are still loaded", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = [...html.matchAll(/href="(css\/[^"]+\.css)"/g)].map((m) => readFileSync(new URL(`../${m[1]}`, import.meta.url), "utf8")).join("\n");
+  for (const sel of [/^\.rule \{/m, /^\.tg \{/m, /^\.tg\[aria-checked=true\]::after/m, /^\.err \{/m]) assert.match(css, sel);
+});
