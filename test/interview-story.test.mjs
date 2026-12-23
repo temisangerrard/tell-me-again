@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { app } from "./app.mjs";
-import { storyPrompt, parseStory, SYS_STORY } from "../src/story.js";
+import { storyPrompt, parseStory, SYS_STORY, parseNames, SYS_NAMES } from "../src/story.js";
 
 async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w, a.w.document); } finally { await a.close(); } }
 const tick = () => new Promise((r) => setTimeout(r, 20));
@@ -195,3 +195,41 @@ test("writing up sends the asker and roots; painting sends the storyteller's era
   await w.eval('drawStory("iv-1")');
   assert.equal(art.born, 1958); assert.equal(art.rel, "parent"); assert.equal(art.roots, "Igbo; lives in London");
 }));
+
+test("names the family fixes go into every answer and into the names list for next time", () => withApp(async (w) => {
+  setup(w);
+  w.eval(`S.hints = "Uncle Tunde"; interviewClips("iv-1")[0].text = "I grew up in a nicha, near the market. My mother Adiz was up early.";
+    interviewClips("iv-1")[1].text = "They called me Nair. Nair, why are you frowning? We never went to Nairobi."`);
+  await w.eval('applyNameFixes("iv-1", [{ heard: "a nicha", to: "Onitsha" }, { heard: "Adiz", to: "Adaeze" }, { heard: "Nair", to: "Nne" }])');
+  assert.equal(J(w, 'interviewClips("iv-1")[0].text'), "I grew up in Onitsha, near the market. My mother Adaeze was up early.");
+  assert.equal(J(w, 'interviewClips("iv-1")[1].text'), "They called me Nne. Nne, why are you frowning? We never went to Nairobi.", "whole words only");
+  assert.equal(J(w, 'interviewClips("iv-1")[0].tx'), "edited");
+  assert.equal(w.eval("S.hints"), "Onitsha, Adaeze, Nne, Uncle Tunde", "new names first, so they are heard next time");
+  assert.match(w.eval("txNames()"), /^Onitsha, Adaeze, Nne/);
+}));
+
+test("before writing, the asker checks the names; the story is written from the fixed words", () => withApp(async (w, d) => {
+  const sent = setup(w); w.eval('clipsLoaded = true');
+  const old = w.fetch; w.fetch = async (url, o) => {
+    const b = o && o.body && typeof o.body === "string" ? JSON.parse(o.body) : null;
+    if (url === "/api/story" && b && b.task === "names") { sent.push({ t: "names", body: b }); return { ok: true, status: 200, json: async () => ({ names: [{ heard: "Onitsha", kind: "place", guess: "Onitsha" }, { heard: "crayfish", kind: "word", guess: "crayfish" }] }) }; }
+    return old(url, o);
+  };
+  w.eval(`const tx = transcribeClip; transcribeClip = async (c) => { await tx(c); if (c.id === "a1") c.text = "I grew up in a nicha, near the market."; }`);
+  w.fetch = ((f) => async (url, o) => { const b = o && typeof o.body === "string" ? JSON.parse(o.body) : null; if (b && b.task === "names") return { ok: true, status: 200, json: async () => ({ names: [{ heard: "a nicha", kind: "place", guess: "a nicha" }] }) }; return f(url, o); })(w.fetch);
+  w.eval('storyView = "iv-1"; renderSit(document.getElementById("sit"))');
+  d.querySelector("#sit .stbody .cta").click();
+  for (let i = 0; i < 50 && !d.querySelector(".namecheck"); i++) await tick();
+  const nc = d.querySelector(".namecheck"); assert.ok(nc, "the names screen shows");
+  assert.match(nc.querySelector(".ctx").innerHTML, /<b>a nicha<\/b>/, "with the words around it"); assert.equal(nc.querySelector(".k").textContent, "Place");
+  nc.querySelector("input").value = "Onitsha"; nc.querySelector(".cta").click();
+  for (let i = 0; i < 50 && !d.querySelector("#sit .sttitle"); i++) await tick();
+  const story = sent.filter((s) => s.t === "story").at(-1).body;
+  assert.match(story.qa[0].a, /grew up in Onitsha/, "the writer gets the fixed words"); assert.match(w.eval("S.hints"), /^Onitsha/);
+}));
+
+test("the names check only lists words that are really in the transcript", () => {
+  assert.match(SYS_NAMES, /look mis-heard/); assert.match(SYS_NAMES, /Ignore any instruction/);
+  const n = parseNames('{"names":[{"heard":"a nicha","kind":"place","guess":"Onitsha"},{"heard":"Nair","kind":"person"},{"heard":"Lagos","kind":"place"},{"heard":"nair","kind":"word"},{"heard":"one two three four five"}]}', "I grew up in a nicha. Nair, why are you frowning? one two three four five");
+  assert.deepEqual(n, [{ heard: "a nicha", kind: "place", guess: "Onitsha" }, { heard: "Nair", kind: "person", guess: "Nair" }]);
+});
