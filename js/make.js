@@ -32,11 +32,13 @@ const closeBtn = (close) => { const b = $(`<button class="btn" type="button" sty
 // photos: { story id: "data:image/...;base64,..." }, read ahead of time by magazinePhotos(), since this builds synchronously.
 const SAFE_IMG = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const magazineReady = (c) => !!c && (!!(c.text && c.text.trim()) || !!c.photo);
+// A pull quote prints only while the story still says it, word for word: edits win.
+const quoteIn = (q, text) => { const flat = (x) => String(x || "").replace(/[“”"]/g, "").replace(/\s+/g, " ").trim().toLowerCase().replace(/[.!?]+$/, ""); return q && flat(text).includes(flat(q)) ? q : ""; };
 // What can go in the book: one story per written-up interview, then anything else with words or a photo, oldest first.
 function bookItems() {
-  const done = storiesOf().filter((s) => s.text && s.text.trim()), inStory = new Set(done.map((s) => s.sid));
+  const done = storiesOf().filter((s) => s.text && s.text.trim() && interviewClips(s.sid).length), inStory = new Set(done.map((s) => s.sid));
   const st = done.map((s) => { const parts = interviewClips(s.sid), host = parts[0] || {};
-    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: s.quote || "", at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, art: host.art || [], voiced: true,
+    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: quoteIn(s.quote, s.text), at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, art: host.art || [], voiced: true,
       qa: parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() })) }; });
   const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, art: [], qa: [], voiced: hasAudio(c) }));
   return [...st, ...loose].sort((a, b) => a.at - b.at);

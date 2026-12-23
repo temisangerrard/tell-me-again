@@ -57,7 +57,7 @@ function renderFamily(box) {
   const recs = sec("Recordings");
   recs.append($(`<ul class="facts"><li><span>On this device</span><b>${clips.length} · ${fmtDur(clipTotal())}</b></li></ul>`));
   if (clips.length) { const d = $(`<button class="btn" type="button" style="margin-top:12px">Delete all recordings</button>`);
-    d.onclick = async () => { if (txBusy.size) return; if (!confirm(`Delete all ${clips.length} ${clips.length === 1 ? "story" : "stories"} from this device? This can't be undone.`)) return; await cancelClipEdits(); clips.forEach(dropUrls); clips = []; try { await idbDo("readwrite", (x) => x.clear()); } catch {} renderFamily(box); };
+    d.onclick = async () => { if (txBusy.size) return; if (!confirm(`Delete all ${clips.length} ${clips.length === 1 ? "story" : "stories"} from this device? This can't be undone.`)) return; await cancelClipEdits(); clips.forEach(dropUrls); clips = []; try { await idbDo("readwrite", (x) => x.clear()); } catch {} pruneStories(); storyView = null; renderFamily(box); };
     recs.append(d); }
 
   const trs = sec("Turning recordings into text", true);
@@ -74,7 +74,7 @@ function renderFamily(box) {
   lr.querySelector(".tg").onclick = async (e) => { const sw = e.currentTarget; if (loreOn()) withdrawConsent("lore"); else if (!(await askLoreConsent())) return; save(); sw.setAttribute("aria-checked", loreOn()); };
   trs.append(lr);
   if (S.consent.transcribe) { const wd = $(`<button class="btn" type="button" style="margin-top:12px">Stop sending audio for transcription</button>`);
-    wd.onclick = () => { withdrawConsent("transcribe"); S.autoTx = false; save(); renderFamily(box); }; trs.append(wd); }
+    wd.onclick = () => { withdrawConsent("transcribe"); withdrawConsent("write"); S.autoTx = false; save(); renderFamily(box); }; trs.append(wd); }
 
   const look = sec("Look");
   chipGroup(look, "Theme", THEMES.map(([k, n]) => [k, n]), (id) => getTheme() === id, (id) => { lsSet("sitting-theme", id); applyTheme(id); look.querySelectorAll(".chip").forEach((c, i) => c.setAttribute("aria-pressed", THEMES[i][0] === id)); });

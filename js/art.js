@@ -29,6 +29,7 @@ function drawStory(sid) {
       fresh.push({ blob, line: typeof a.line === "string" ? a.line.slice(0, 120) : "" });
     }
     if (!fresh.length) throw new Error("The pictures didn't come out. Please try again.");
+    if (!clips.includes(host)) throw new Error("This story was deleted while the pictures were being painted."); // saving would bring the recording back
     setArt(host, [...have, ...fresh]); await saveClip(host);
     return fresh.length;
   })();

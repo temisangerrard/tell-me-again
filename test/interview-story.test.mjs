@@ -7,7 +7,7 @@ async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w,
 const tick = () => new Promise((r) => setTimeout(r, 20));
 const J = (w, code) => JSON.parse(w.eval(`JSON.stringify(${code})`));
 function setup(w) {
-  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
+  w.eval(`S.step = 7; S.name = "Okafor"; S.me = { name: "Ada" }; S.people = [{ n: "Mum", born: "", rel: "parent" }]; S.consent.transcribe = true; S.consent.write = true; sitting = null; personView = null; storyView = null; tabNow = "sit";
     const b = () => new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" });
     clips = [
       withUrls({ id: "a1", sid: "iv-1", q: "Where did you grow up?", who: "Mum", at: 1000, dur: 20, blob: b() }),
@@ -120,4 +120,53 @@ test("the film sheet picks answers up to about a minute and a half", () => withA
   w.eval('filmSheet("iv-2")');
   const boxes = [...d.querySelectorAll(".filmparts input")].map((x) => x.checked);
   assert.deepEqual(boxes, [true, true, false]); assert.match(d.querySelector("#flen").textContent, /About 1:27/);
+}));
+
+test("someone who only agreed to transcription before is asked again before a story is written", () => withApp(async (w, d) => {
+  setup(w); w.eval("S.consent.write = false");
+  const p = w.eval("canWriteUp()"); await tick();
+  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /writing model/);
+  [...dlg.querySelectorAll("button")].find((b) => /write them up/.test(b.textContent)).click();
+  assert.equal(await p, true); assert.equal(w.eval("S.consent.write"), true);
+}));
+
+test("a finished interview still makes a backup that restores", () => withApp(async (w) => {
+  setup(w); await w.eval('afterInterview(document.getElementById("sit"), ["a1"])');
+  for (let i = 0; i < 50 && w.eval("writing.size || txBusy.size"); i++) await tick();
+  assert.equal(w.eval("S.sittings.at(-1).r"), null);
+  const text = await w.eval("createBackup()"); const back = w.eval(`parseBackup(${JSON.stringify(text)})`);
+  assert.equal(back.family.sittings.length, 1);
+}));
+
+test("deleting an interview's recordings removes its story from the magazine and backups", () => withApp(async (w) => {
+  setup(w); await w.eval('writeUp("iv-1")'); w.eval("clipsLoaded = true");
+  assert.deepEqual(J(w, "bookItems().map((x) => x.id)"), ["iv-1"]);
+  w.eval('clips = []; pruneStories()');
+  assert.equal(J(w, "S.stories.length"), 0); assert.deepEqual(J(w, "bookItems()"), []);
+}));
+
+test("pictures that arrive after the interview was deleted don't bring it back", () => withApp(async (w) => {
+  setup(w); await w.eval('writeUp("iv-1")');
+  let release; const gate = new Promise((r) => { release = r; });
+  const old = w.fetch; w.fetch = async (url, o) => url === "/api/illustrate" ? (await gate, { ok: true, status: 200, json: async () => ({ art: [{ image: "/9j/AAAA", line: "" }] }) }) : old(url, o);
+  const p = w.eval('drawStory("iv-1").then(() => "saved", (e) => e.message)');
+  w.eval('clips = clips.filter((c) => c.id !== "a1")'); release();
+  assert.match(await p, /deleted/);
+}));
+
+test("a quote edited out of the story no longer prints", () => withApp(async (w) => {
+  setup(w); await w.eval('writeUp("iv-1")'); w.eval('storyFor("iv-1").quote = "My mother sold pepper."');
+  assert.equal(J(w, 'bookItems()[0].quote'), "My mother sold pepper.");
+  w.eval('storyFor("iv-1").text = "I grew up in Onitsha."');
+  assert.equal(J(w, 'bookItems()[0].quote'), "");
+}));
+
+test("closing the film sheet any way stops the film", () => withApp(async (w, d) => {
+  w.eval(`S.stories = [{ id: "iv-2", sid: "iv-2", who: "Dad", title: "Ships", text: "We sailed." }]; clips = [withUrls({ id: "d1", sid: "iv-2", q: "Q", who: "Dad", at: 1, dur: 4, blob: new Blob([1], { type: "audio/webm" }) })];
+    window.__sig = null; window.MediaRecorder = { isTypeSupported: () => true }; HTMLCanvasElement.prototype.captureStream = () => ({}); window.AudioContext = function () {}; renderFilm = (o) => { window.__sig = o.signal; return new Promise(() => {}); };`);
+  w.eval('filmSheet("iv-2")'); d.querySelector("#fgo").click(); await tick();
+  assert.equal(w.eval("__sig.aborted"), false);
+  const back = d.querySelector(".filmsheet").closest(".sheetback"); back.dispatchEvent(new w.MouseEvent("click", { bubbles: true })); await tick(); // a tap on the backdrop
+  assert.ok(!back.isConnected, "the sheet closed");
+  assert.equal(w.eval("__sig.aborted"), true);
 }));

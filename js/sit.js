@@ -99,7 +99,7 @@ function clipRow(c, box) {
     if (pendingClipEdits.has(c.id)) pendingClipEdits.get(c.id).cancel();
     await Promise.allSettled([...clipWrites]);
     try { await idbDo("readwrite", (st) => st.delete(c.id)); } catch { tx.append($(`<p class="err">The recording couldn't be deleted.</p>`)); return; }
-    dropUrls(c); clips = clips.filter((x) => x.id !== c.id); renderSit(box, "Story deleted.");
+    dropUrls(c); clips = clips.filter((x) => x.id !== c.id); pruneStories(); if (storyView && !clips.some((x) => x.sid === storyView)) storyView = null; renderSit(box, "Story deleted.");
   };
   paint(); li._run = run; return li;
 }

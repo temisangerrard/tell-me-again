@@ -117,6 +117,7 @@ function filmSheet(sid) {
   sync();
   const ctl = typeof AbortController === "function" ? new AbortController() : null;
   const close = sheet("Make a film", body); body.append(closeBtn(() => { if (ctl) ctl.abort(); close(); }));
+  new MutationObserver((_, ob) => { if (!document.body.contains(body)) { ob.disconnect(); if (ctl) ctl.abort(); } }).observe(document.body, { childList: true, subtree: true }); // Escape, the backdrop, Back: any way the sheet closes stops the film
   go.onclick = async () => {
     err.textContent = ""; go.hidden = true; list.hidden = true; len.hidden = true;
     const prog = $(`<div class="filmprog"><div class="bar"><i></i></div><p class="hint" role="status">Making the film. Keep this screen open.</p></div>`); body.querySelector("h2").after(prog);

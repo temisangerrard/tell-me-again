@@ -18,6 +18,12 @@ function groupOldClips() {
   });
 }
 
+// A written-up story whose recordings were all deleted goes too: from the library, the magazine and backups.
+function pruneStories() {
+  if (!clipsLoaded) return;
+  const live = new Set(clips.map((c) => c.sid).filter(Boolean)), before = storiesOf().length;
+  S.stories = storiesOf().filter((s) => live.has(s.sid)); if (S.stories.length !== before) save();
+}
 // Everything the family has to read, newest first: interviews (written up or not) and stories typed in.
 function storyItems(who) {
   if (clips.some((c) => hasAudio(c) && !c.sid)) groupOldClips();
@@ -28,7 +34,7 @@ function storyItems(who) {
   return [...interviews, ...typed].sort((a, b) => b.at - a.at);
 }
 
-async function canWriteUp() { return S.consent.transcribe || askTxConsent(); }
+async function canWriteUp() { return (S.consent.transcribe && S.consent.write) || askTxConsent(); } // "write" was asked for with the notice that names the writing step
 function writeUp(sid, onStep = () => {}) {
   if (writing.has(sid)) return writing.get(sid);
   const run = (async () => {
