@@ -3,7 +3,7 @@
  * paper #fbf5ec · ink #3b2a22 · accent chosen by the family (default terracotta) */
 :root {
   --bg:#fcfcfa; --ink:#1d1d1f; --surface:#ffffff; --surface2:#f3f3f0; --line:#e5e5e0; --text:#1d1d1f; --muted:#6e6e73;
-  --accent:#e26b3f; --on-accent:#2b1a12; --accent-text:color-mix(in srgb,var(--accent) 58%,var(--text)); --danger:#c0391b;
+  --accent:#e26b3f; --on-accent:#141414; --accent-text:color-mix(in srgb,var(--accent) 58%,var(--text)); --danger:#c0391b;
   --p-red:#d6453d; --p-green:#2f8f5b; --p-yellow:#f0b323; --p-blue:#2b64d9;
   --display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;
   --num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;

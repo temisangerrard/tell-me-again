@@ -10,7 +10,7 @@ const COLORS = [["#e26b3f","Terracotta"],["#f0b232","Honey"],["#6db56d","Leaf"],
 const OLD_COLORS = { "#ff5b2e": "#e26b3f", "#ffc62e": "#f0b232", "#b6f23a": "#6db56d", "#2ee6a6": "#2fa8a0", "#4cc3ff": "#5aa9e6", "#8b6bff": "#7c5ad6", "#ff4d8d": "#e5588a", "#f4f3e8": "#5b3a66" }; // earlier palette, mapped across
 const lum = (hex) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
 const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
-const onAccent = (hex) => contrast(lum(hex), lum("#2b1a12")) >= contrast(lum(hex), 1) ? "#2b1a12" : "#ffffff"; // whichever of dark or white reads better on this accent
+const onAccent = (hex) => contrast(lum(hex), lum("#141414")) >= contrast(lum(hex), 1) ? "#141414" : "#ffffff"; // whichever of dark or white reads better on this accent
 const blank = { step: 0, me: { name: "" }, people: [], consent: { transcribe: false }, autoTx: false, lang: "", hints: "", name: "", saying: "", color: "#e26b3f", town: "", heritage: [], makes: [], chapters: CHAPTERS.map((c) => c.id), elder: { name: "", born: "" }, seats: [], asked: [], told: 0, wins: [], sittings: [], whotRules: { stack: false, pickSkips: true, marketAgain: true, noPowerFinish: false, whotBlock: false, passSuspend: false, lastCard: false, hand: 0 } };
 const fresh = () => structuredClone(blank);
 // Dev only (localhost): ?data=worst|empty|one|demo swaps in a fixture (never saved). &step=N picks the screen.
