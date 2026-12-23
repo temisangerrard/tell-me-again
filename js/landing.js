@@ -33,11 +33,12 @@ function landingBody(faqHTML) {
 
     <section class="lp-private" aria-labelledby="h-pri"><div class="in">
       <h2 id="h-pri" data-reveal>Their voice stays in the family</h2>
+      <p data-reveal>These are stories about money, health, faith, love and the hard years. They belong with the people who told them.</p>
       <ul data-reveal>
-        <li><b>Recordings stay on your phone</b><span>We never store a voice.</span></li>
-        <li><b>Words leave only when you say yes</b><span>To be written up, then gone. Nothing is kept or used to train anything.</span></li>
-        <li><b>Download everything</b><span>Every recording and story, in one file.</span></li>
-        <li><b>Delete everything</b><span>One tap, any time.</span></li>
+        <li><b>Her voice lives on your phone</b><span>The recordings are kept with you, and one tap saves a copy.</span></li>
+        <li><b>Every word is hers</b><span>The story is built only from what she said, in her way of saying it. You check the names and change anything.</span></li>
+        <li><b>Written up quietly, then gone</b><span>When you say yes, her words are sent to be written up and come straight back. Nobody keeps them or learns from them.</span></li>
+        <li><b>Yours to keep or delete</b><span>Download every recording and story in one file, or delete it all in one tap.</span></li>
       </ul>
     </div></section>
 

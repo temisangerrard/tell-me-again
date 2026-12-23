@@ -77,7 +77,7 @@ function storyLibrary(box) {
 // One button for what to do next, always in the same place above the tabs; + holds the other ways in.
 function askDock(box, top, others, label) {
   const d = $(`<div class="askdock"><button class="cta" type="button" data-a="ask">${esc(label || `Ask ${top.p.n}`)}</button><button class="plus" type="button" aria-label="Add a story another way">${PLUS_IC}</button></div>`);
-  d.querySelector('[data-a="ask"]').onclick = () => beginSitting(box, [top.p.n], questionFor(top.p, top.st));
+  d.querySelector('[data-a="ask"]').onclick = () => beginSitting(box, [top.p.n], questionFor(top.p, top.st), true);
   d.querySelector(".plus").onclick = () => addSheet(box, others);
   return d;
 }
@@ -88,9 +88,9 @@ function addSheet(box, others) {
   const saved = (c) => { if (c) renderSit(box, "Story saved on this device."); };
   const self = S.mode === "self";
   if (self) opt("Tell the story of an old photo", async () => saved(await writeStory({ who: ensureSelf().n, photo: true })));
-  others.forEach(({ p, st }) => opt(`Ask ${p.n}`, () => beginSitting(box, [p.n], questionFor(p, st))));
+  others.forEach(({ p, st }) => opt(`Ask ${p.n}`, () => beginSitting(box, [p.n], questionFor(p, st), true)));
   if (self) opt("Ask someone else", () => beginSitting(box, null));
-  else opt("Tell your own story", () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); });
+  else opt("Tell your own story", () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p)), true); });
   opt("Write a story", async () => saved(await writeStory({ who: ensureSelf().n })));
   if (!self) opt("Add a photo", async () => saved(await writeStory({ who: ensureSelf().n, photo: true })));
   close = sheet("Add a story", b); b.append(closeBtn(close));

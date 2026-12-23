@@ -26,7 +26,7 @@ function welcome() {
   el.querySelector("#restore-welcome").onclick = () => { const b = $(`<div><h2>Restore backup</h2></div>`); backupControls(b, false); const close = sheet("Restore backup", b); b.append(closeBtn(close)); };
   el.querySelector("#pvl").onclick = privacySheet;
   const returning = S.step === 7; // someone with a family on this device, shown the landing after signing out
-  el.querySelector("#go").onclick = () => returning ? render() : go(FLOW[0]); el.querySelector("#go2").onclick = () => returning ? render() : go(FLOW[0]);
+  el.querySelector("#go").onclick = () => returning ? render() : go(FLOW_START); el.querySelector("#go2").onclick = () => returning ? render() : go(FLOW_START);
   if (returning) { el.querySelector("#go").textContent = "Open my family"; el.querySelector("#go2").textContent = "Open my family"; }
   if (el.querySelector("#si")) el.querySelector("#si").onclick = () => authScreen("in");
   if (el.querySelector("#so")) el.querySelector("#so").onclick = async () => { if (await signOut(false)) toLanding(); else el.querySelector("#so").textContent = "Offline, try again"; };
@@ -46,7 +46,7 @@ function signedInScreen() {
   app.className = "app"; app.replaceChildren();
   const el = $(`<section class="authwrap"><h1>You're in.</h1><p class="sub">Signed in as <b>${esc(account && account.email || "")}</b>. Your family and recordings stay on this device. You can sign out or delete the account any time under Family.</p><button class="cta" id="ok" type="button">Continue</button></section>`);
   app.append(el); host = app;
-  el.querySelector("#ok").onclick = () => { if (S.step === 0) { go(FLOW[0]); return; } /* no family on this device yet: carry on into making one */ render(); if (S.step === 7) { const f = document.querySelector('[data-t="family"]'); if (f) f.click(); } };
+  el.querySelector("#ok").onclick = () => { if (S.step === 0) { go(FLOW_START); return; } /* no family on this device yet: carry on into making one */ render(); if (S.step === 7) { const f = document.querySelector('[data-t="family"]'); if (f) f.click(); } };
   el.querySelector("#ok").focus();
 }
 // Sign in / create account. Email code first, passkey after that. The server answers "not yet" until accounts are switched on.
@@ -71,7 +71,7 @@ function authScreen(mode = "up") {
     $e("#cf").hidden = step === "email"; $e("#go").textContent = step === "email" ? "Email me a code" : "Check the code";
   };
   el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { mode = b.dataset.m; step = "email"; msg(""); paint(); });
-  $e("#ab").onclick = () => render(); $e("#skip").onclick = () => (S.step > 0 ? render() : go(FLOW[0])); $e("#pv").onclick = privacySheet;
+  $e("#ab").onclick = () => render(); $e("#skip").onclick = () => (S.step > 0 ? render() : go(FLOW_START)); $e("#pv").onclick = privacySheet;
   $e("#go").onclick = async () => {
     const email = $e("#em").value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg("That email doesn't look right.", true);
@@ -108,8 +108,15 @@ function nameStep() {
       <input class="inp${self ? " sm" : ""}" id="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" value="${esc(S.name)}" placeholder="e.g. ${pick(SUR)}"></label>`;
   const meF = `<label class="field"><span class="lbl">Your name</span>
       <input class="inp${self ? "" : " sm"}" id="myname" type="text" maxlength="30" autocomplete="off" enterkeyhint="next" value="${esc(S.me.name)}"></label>`;
-  const el = screen(1, self ? "What's your name?" : "What's your family called?", "", self ? meF + famF : famF + meF);
-  const sync = () => { S.name = el.querySelector("#name").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); el.querySelector("#n").disabled = !famName(S.name) || (self && !S.me.name); };
+  // Your own stories: everything on one screen, then straight to your first question.
+  const aboutF = self ? `<label class="field"><span class="lbl">The year you were born</span><input class="inp sm" id="myborn" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc((selfPerson() || {}).born || "")}" placeholder="e.g. 1964"></label>
+    <label class="field"><span class="lbl">Where the family comes from</span><input class="inp sm" id="town" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(S.town)}" placeholder="e.g. ${pick(PLACE)}"></label>` : "";
+  const el = screen(1, self ? "What's your name?" : "What's your family called?", "", self ? meF + famF + aboutF : famF + meF, self ? "Done" : "Continue");
+  const sync = () => {
+    S.name = el.querySelector("#name").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name);
+    if (self) { const by = el.querySelector("#myborn"); by.value = by.value.replace(/\D/g, "").slice(0, 4); S.town = el.querySelector("#town").value.trim(); if (S.me.name) { syncSelf(); ensureSelf().born = by.value; } }
+    reseat(); save(); el.querySelector("#n").disabled = !famName(S.name) || (self && !S.me.name);
+  };
   el.querySelectorAll("input").forEach((i) => i.oninput = sync); sync(); enterNext(el, () => go(flowNext(1)));
 }
 
@@ -174,8 +181,8 @@ function topicsStep() {
 }
 
 function inviteStep() {
-  const self = S.mode === "self";
-  const el = screen(6, self ? "Anyone you'd like to ask too?" : "Whose stories do you want to keep?", "", ``, "Done");
+  const self = S.mode === "self", family = S.mode === "family";
+  const el = screen(6, self ? "Anyone you'd like to ask too?" : family ? "Who are you asking?" : "Whose stories do you want to keep?", "", ``, "Done");
   if (self) { // your own birth year first: it picks the history to ask about
     syncSelf(); const me = ensureSelf();
     const by = $(`<label class="field"><span class="lbl">The year you were born</span><input class="inp sm" id="myborn" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(me.born || "")}" placeholder="e.g. 1964"></label>`);
@@ -186,7 +193,17 @@ function inviteStep() {
   const town = $(`<label class="field" style="margin-top:28px"><span class="lbl">Where the family comes from</span>
     <input class="inp sm" id="town" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(S.town)}" placeholder="e.g. ${pick(PLACE)}"></label>`);
   el.querySelector(".content").append(town); town.querySelector("input").oninput = (e) => { S.town = e.target.value.trim(); save(); };
-  el.querySelector("#n").onclick = () => { reseat(); go(7); };
+  const n = el.querySelector("#n"), pending = el.querySelector(".padd input");
+  if (family) { // asking someone else: your names go here too, so this is the only screen after the first
+    const names = $(`<div><label class="field"><span class="lbl">Your name</span><input class="inp sm" id="myname" type="text" maxlength="30" autocomplete="off" value="${esc(S.me.name)}"></label>
+      <label class="field"><span class="lbl">Family name</span><input class="inp sm" id="name" type="text" maxlength="40" autocomplete="off" value="${esc(S.name)}" placeholder="e.g. ${pick(SUR)}"></label></div>`);
+    town.before(names);
+    const ready = () => { n.disabled = !famName(S.name) || !((S.people || []).length || pending.value.trim()); };
+    names.querySelector("#myname").oninput = (e) => { S.me.name = e.target.value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); };
+    names.querySelector("#name").oninput = (e) => { S.name = e.target.value.trim(); save(); ready(); };
+    pending.addEventListener("input", ready); el.querySelector(".padd .btn").addEventListener("click", ready); ready();
+  }
+  n.onclick = () => { if (pending && pending.value.trim()) el.querySelector(".padd .btn").click(); reseat(); go(7); }; // a name typed but not added still counts
 }
 
 // A plain list of the people you'll record or play with. Birth year is optional and only used for era prompts.

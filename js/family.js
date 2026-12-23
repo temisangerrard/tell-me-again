@@ -23,7 +23,13 @@ function renderFamily(box) {
     acct.append(out, $(`<br>`), dl, note);
   }
 
-  const look = sec("Text size"); // near the top, where someone who needs it will find it
+  const look = sec("How it looks"); // near the top, where someone who needs it will find it
+  chipGroup(look, "Look", LOOKS.map(([k, n]) => [k, n]), (id) => lookNow() === id, (id) => { setLook(id); drawSw(); });
+  const swf = $(`<div class="field"><span class="lbl">Colour</span><div class="swatches sm" role="group" aria-label="Colour"></div></div>`), sws = swf.querySelector(".swatches");
+  const drawSw = () => sws.replaceChildren(...[...COLORS, [PLAIN_INK, "Ink"]].map(([v, l]) => { const b = $(`<button class="sw" type="button" aria-label="${l}" title="${l}" style="background:${v}" aria-pressed="${String(S.color).toLowerCase() === v.toLowerCase()}"></button>`);
+    b.onclick = () => { S.color = v; save(); applyColor(); drawSw(); look.querySelectorAll('[aria-label="Look"] .chip').forEach((c, i) => c.setAttribute("aria-pressed", lookNow() === LOOKS[i][0])); }; return b; }));
+  drawSw(); look.append(swf);
+  chipGroup(look, "Picture style", PIC_STYLES, (id) => (S.artStyle || "painted") === id, (id) => { S.artStyle = id; }); // for new pictures; one style keeps the book looking like one set
   chipGroup(look, "Text size", TEXT_SIZES.map(([k, n]) => [k, n]), (id) => getTextSize() === id, (id) => { lsSet("sitting-text", id); applyTextSize(id); });
 
   const people = sec("People");

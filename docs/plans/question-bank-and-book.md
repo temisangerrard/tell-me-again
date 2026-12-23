@@ -4,7 +4,7 @@ Written 2026-11-04. The bank is human-written and works with no AI. AI (lore, su
 
 ## The bank
 
-`questions.js`, 101 questions, 13 chapters. Each question:
+`questions.js`, 212 questions, 17 chapters on a life spine (rebuilt 2026-12-23; why and how in `better-questions.md`). Each question:
 
 | field | meaning |
 |---|---|
@@ -17,13 +17,13 @@ Written 2026-11-04. The bank is human-written and works with no AI. AI (lore, su
 | `page` | the book page this answer becomes: story, recipe, timeline, tree, saying, portrait, object |
 | `sensitive` | check first, offer a skip |
 
-Chapters: names, home, food, fun, work, love, faith, nation, journey, wisdom (asked of elders), plus **us** (between siblings, partners, friends), **parent** (being a parent) and **things** (photographs, objects, cloth, handwriting).
+Chapters: names, home, fun (school and growing up), food, work, money, journey (moving), travel, love, turns (big decisions), faith, hard (hard times), nation, wisdom (pride and advice), plus **us** (between siblings, partners, friends), **parent** (being a parent) and **things** (photographs, objects, cloth, handwriting).
 
 Every person in the family has a relationship to you (`people[].rel`). Question choice uses it (`questionsFor(rel)`), so asking a sister gets "What do you remember about sharing a room with me?" and asking a grandmother does not. An unknown relationship sees everything.
 
-Rules the tests enforce (`test/questions.test.mjs`): unique ids, a real chapter, depth 1 to 4, at least two follow-ups, a tip, a known page type and relations, every chapter and relationship covered at every depth, no em dashes, no "not this, it's that", no banned words.
+Rules the tests enforce (`test/questions.test.mjs`): unique ids, a real chapter, depth 1 to 4, at least three follow-ups, no yes/no openers, a tip, a known page type and relations, every chapter and relationship covered at every depth, no em dashes, no "not this, it's that", no banned words.
 
-Next for the bank: grow to about 250 (more for partners, children asking parents, and the teenage years), curated **rounds** (five-question sets such as "First sitting", "Siblings night", "Before the wedding", "The recipes"), and a seasonal set.
+Next for the bank: curated **rounds** (five-question sets such as "First sitting", "Siblings night", "Before the wedding", "The recipes"), and a seasonal set.
 
 ## From answers to a book
 
