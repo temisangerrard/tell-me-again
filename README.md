@@ -12,7 +12,7 @@ The family games (Ludo, Ayo, Whot, online rooms) left this app on 23 December 20
 - `css/`: one file per area (base, landing, room, make, sit, motion...). Order matters; it is the cascade order.
 - `js/`: one file per feature (state, onboarding, sit, interview-story, make, art, film...). They are plain scripts sharing one scope, loaded in the order listed in `index.html`. Add a file by adding its `<script src>` tag there; `test/app.mjs` reads that list too.
 - `questions.js`, `sw.js`, `manifest.json`: the question bank, service worker and web manifest.
-- `src/`: a Cloudflare Worker (`worker.js`) for transcription, story writing, pictures, lore and sign-in.
+- `src/`: a Cloudflare Worker (`worker.js`) for transcription, story and memoir writing, pictures, lore and sign-in.
 - `test/`: unit and UI tests (node:test + jsdom).
 - `wrangler.jsonc`: Cloudflare configuration.
 
@@ -71,6 +71,8 @@ npx wrangler deploy
 - Keep this file current: tick tasks off in the same PR, and add new rules here, not in chat.
 
 ## Tasks still to do
+
+- [x] Review individual sources and compose an A5 memoir (written with AI after consent, or arranged on the device) or reviewed interview from the Book tab. See `docs/memoir.md`.
 
 Roughly in priority order.
 

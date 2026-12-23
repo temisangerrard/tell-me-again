@@ -4,6 +4,11 @@
 function renderMake(box) {
   const f = famName(S.name), items = bookItems(), stories = items.filter((x) => x.sid);
   box.replaceChildren($(`<h1 class="title">Book</h1>`));
+  if (clips.length) {
+    const memoir = $('<button class="cta" type="button">Make a memoir</button>');
+    memoir.onclick = () => memoirSheet();
+    box.append(memoir);
+  }
   if (!items.length) {
     const e = $(`<section class="bookempty"><div class="thumb mag"><small>Issue 01</small><b>The ${esc(f || "family")} issue</b></div>
       <h2>Your first story goes here</h2><p class="para">Ask one question and the answer becomes the first pages.</p>
@@ -14,7 +19,7 @@ function renderMake(box) {
   const lead = items.find((x) => x.art && x.art.length) || items.find((x) => x.photo) || items[0];
   const pic = (lead.art && lead.art.length && (artOf(lead.sid)[0] || {}).url) || lead.photoUrl || ""; // the object URL lives on the clip that holds the photo, not on the Blob
   const pages = 3 + items.reduce((n, x) => n + 1 + Math.ceil((x.text || "").length / 2200) + (x.art || []).length, 0);
-  const cover = $(`<section class="bookhero"><div class="bookcover">${pic ? `<img src="${esc(pic)}" alt="">` : ""}<small>Issue 01</small><b>The ${esc(f || "family")}s</b><span>${esc(lead.q || "")}</span></div>
+  const cover = $(`<section class="bookhero"><div class="bookcover">${pic ? `<img src="${esc(pic)}" alt="">` : ""}<small>Issue 01</small><b>The ${esc(f || "family")}s</b></div>
     <p class="bookfacts"><b>${items.length}</b> ${items.length === 1 ? "story" : "stories"} · about <b>${pages}</b> pages</p>
     <button class="cta" type="button" id="mk">Preview the magazine</button></section>`);
   cover.querySelector("#mk").onclick = magazineSheet; box.append(cover);
@@ -201,23 +206,27 @@ function magazineSheet() {
   go.onclick = async () => {
     try {
       const ids = [...selected], html = buildMagazine(ids, await magazinePhotos(ids), await magazineArt(ids), await magazineFont());
-      const preview = $(`<div><h2>Family magazine</h2><iframe title="Family magazine preview" sandbox="" style="width:100%;height:55vh;border:1px solid var(--line);margin:20px 0"></iframe><button class="cta" type="button">Print / Save PDF</button><button class="btn" type="button" style="width:100%;margin-top:12px">Download magazine</button><p class="err" role="status"></p></div>`);
-      preview.querySelector("iframe").srcdoc = html;
-      const closePreview = sheet("Family magazine", preview); preview.append(closeBtn(closePreview));
-      const file = `${(famName(S.name) || "family").replace(/[^\p{L}\p{N}]+/gu, "-")}-stories.html`, blob = new Blob([html], { type: "text/html" });
-      preview.querySelector(".btn").onclick = () => downloadFile(blob, file);
-      const share = $(`<button class="btn" type="button" style="width:100%;margin-top:12px">Share with the family</button>`); preview.querySelector(".btn").before(share);
-      share.onclick = async () => { // the whole book as one file they can open on any phone; a download where sharing isn't offered
-        const f = typeof File === "function" ? new File([blob], file, { type: "text/html" }) : null;
-        try { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: `The ${famName(S.name) || "family"} stories` }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-        downloadFile(blob, file);
-      };
-      preview.querySelector(".cta").onclick = () => {
-        const publication = window.open("", "_blank");
-        if (!publication) { preview.querySelector(".err").textContent = "Allow pop-ups to print the magazine, or download it and print from your browser."; return; }
-        publication.opener = null; publication.document.write(html); publication.document.close();
-        publication.focus(); setTimeout(() => publication.print(), 150);
-      };
+      publicationPreview(html);
     } catch (e) { body.querySelector(".err").textContent = e.message; }
+  };
+}
+
+function publicationPreview(html, label = "Family magazine") {
+  const preview = $(`<div><h2>${label}</h2><iframe title="${label} preview" sandbox="" style="width:100%;height:55vh;border:1px solid var(--line);margin:20px 0"></iframe><button class="cta" type="button">Print / Save PDF</button><button class="btn" type="button" style="width:100%;margin-top:12px">Download ${label === "Book" ? "book" : "magazine"}</button><p class="err" role="status"></p></div>`);
+  preview.querySelector("iframe").srcdoc = html;
+  const closePreview = sheet(label, preview); preview.append(closeBtn(closePreview));
+  const file = `${(famName(S.name) || "family").replace(/[^\p{L}\p{N}]+/gu, "-")}-stories.html`, blob = new Blob([html], { type: "text/html" });
+  preview.querySelector(".btn").onclick = () => downloadFile(blob, file);
+  const share = $(`<button class="btn" type="button" style="width:100%;margin-top:12px">Share with the family</button>`); preview.querySelector(".btn").before(share);
+  share.onclick = async () => { // the whole book as one file they can open on any phone; a download where sharing isn't offered
+    const f = typeof File === "function" ? new File([blob], file, { type: "text/html" }) : null;
+    try { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: `The ${famName(S.name) || "family"} stories` }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    downloadFile(blob, file);
+  };
+  preview.querySelector(".cta").onclick = () => {
+    const publication = window.open("", "_blank");
+    if (!publication) { preview.querySelector(".err").textContent = "Allow pop-ups to print the book, or download it and print from your browser."; return; }
+    publication.opener = null; publication.document.write(html); publication.document.close();
+    publication.focus(); Promise.all([...publication.document.images].map(img => img.decode().catch(() => {}))).then(() => publication.document.fonts.ready).then(() => publication.print());
   };
 }

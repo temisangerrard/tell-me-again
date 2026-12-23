@@ -20,7 +20,7 @@ function groupOldClips() {
 
 // A written-up story whose recordings were all deleted goes too: from the library, the magazine and backups.
 function pruneStories() {
-  if (!clipsLoaded) return;
+  if (!clipsLoaded) return; pruneMemoir();
   const live = new Set(clips.map((c) => c.sid).filter(Boolean)), before = storiesOf().length;
   S.stories = storiesOf().filter((s) => live.has(s.sid)); if (S.stories.length !== before) save();
 }
@@ -43,8 +43,11 @@ async function applyNameFixes(sid, fixes) {
   for (const c of parts) {
     if (!c.text) continue; let t = c.text;
     for (const f of fixes) t = t.replace(nameRe(f.heard), (_, pre) => pre + f.to);
-    if (t !== c.text) { c.text = t; c.tx = "edited"; try { await saveClip(c); } catch {} }
+    if (t !== c.text) { c.originalText ??= c.text; c.text = t; c.tx = "edited"; try { await saveClip(c); } catch {} }
   }
+  addHints(fixes);
+}
+function addHints(fixes) {
   const have = String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
   const add = fixes.map((f) => f.to).filter((x) => !have.some((h) => h.toLowerCase() === x.toLowerCase()));
   if (add.length) { S.hints = [...new Set([...add, ...have])].join(", ").slice(0, 300); save(); }
@@ -58,12 +61,12 @@ async function findNames(sid) {
   } catch { return []; } // no names check offline; the story is still written
 }
 // The screen: each word as it was heard, a few words around it, and a box with the best guess. Resolves with what changed.
-function checkNames(box, items, sid) {
+function checkNames(box, items, sid, opts = {}) { // opts: { text, label } when the words come from more than one interview
   return new Promise((res) => {
-    const all = interviewClips(sid).map((c) => c.text || "").join(" ");
+    const all = opts.text || interviewClips(sid).map((c) => c.text || "").join(" ");
     const around = (h) => { const m = nameRe(h).exec(all); if (!m) return ""; const i = m.index + m[1].length, a = all.slice(Math.max(0, i - 40), i).replace(/^\S*\s/, ""), b = all.slice(i + m[2].length, i + m[2].length + 40).replace(/\s\S*$/, ""); return `…${esc(a)}<b>${esc(m[2])}</b>${esc(b)}…`; };
     const label = { person: "Name", place: "Place", word: "Word" };
-    const el = $(`<div class="namecheck"><h2>Check the names</h2><p class="para">Fix any that came out wrong. Your spelling goes into the story and every recording after.</p><ul></ul><button class="cta" type="button">Write the story</button></div>`);
+    const el = $(`<div class="namecheck"><h2>Check the names</h2><p class="para">Fix any that came out wrong. Your spelling goes into the ${opts.label ? "memoir" : "story"} and every recording after.</p><ul></ul><button class="cta" type="button">${opts.label || "Write the story"}</button></div>`);
     items.forEach((x, i) => el.querySelector("ul").append($(`<li><label for="nc${i}"><span class="k">${label[x.kind] || "Word"}</span><span class="ctx">${around(x.heard)}</span></label><input class="inp sm" id="nc${i}" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(x.guess || x.heard)}"></li>`)));
     el.querySelector(".cta").onclick = () => res(items.map((x, i) => ({ heard: x.heard, to: el.querySelector(`#nc${i}`).value.trim().replace(/\s+/g, " ") })).filter((f) => f.to && f.to !== f.heard));
     box.replaceChildren(el); const first = el.querySelector("input"); if (first) first.focus({ preventScroll: true });

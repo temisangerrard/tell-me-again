@@ -108,3 +108,14 @@ body.lock { overflow:hidden; }
 .tpl .mini em { font-size:7px; white-space:nowrap; overflow:hidden; font-style:normal; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
 .tpl[aria-pressed=true] .mini { box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text); }
 @media (max-width:420px) { .tpls { grid-template-columns:repeat(3,1fr); } }
+.memoir section { border-block-start:1px solid var(--line); margin:24px 0; padding-top:12px }
+.memoir label,.memoir details,.memoir strong { display:block; margin:16px 0; line-height:1.5; overflow-wrap:anywhere }
+.memoir textarea,.memoir input[type=text],.memoir select,.memoir audio { display:block; width:100%; margin-top:6px; font:inherit; color:inherit; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px }
+.memoir textarea { font:18px/1.5 Georgia,serif }
+.memoir p { white-space:pre-wrap; overflow-wrap:anywhere; margin:10px 0 }
+.memoir summary { cursor:pointer }
+.memoir input[type=checkbox] { width:20px; height:20px; vertical-align:middle }
+.memoir [hidden] { display:none }
+.memoir .unsaid { font-weight:600 }
+.memoir > .btn,.memoir .draft .btn { display:block; width:100%; margin-top:12px }
+.memoir .part + .part { border-block-start:1px dashed var(--line); margin-top:20px }

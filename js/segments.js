@@ -33,6 +33,7 @@ function segmentRecorder(stream, { who, method = "in-person", onSaved, onError, 
     pause() { if (!cur || pausedAt) return; try { cur.pause(); } catch {} pausedAt = Date.now(); },
     resume() { if (!cur || !pausedAt) return; try { cur.resume(); } catch {} cur._acc += Date.now() - pausedAt; pausedAt = 0; },
     async stop() { const rec = cur; cur = null; if (rec) close(rec); await Promise.allSettled(saves); return { made: [...made], keptAll }; },
+    get heard() { return cur && cur._chunks.length ? new Blob(cur._chunks, { type: cur.mimeType }) : null; }, // this answer so far, while it keeps recording
     get active() { return !!cur; }, get question() { return cur ? cur._q : null; }, get state() { return cur ? cur.state : "inactive"; }
   };
 }

@@ -151,6 +151,10 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .iv .fus { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
 .iv .fu { border:0; border-radius:99px; padding:9px 14px; background:#ffffff59; color:inherit; font:600 .95rem var(--sans); cursor:pointer; text-align:left; }
 .iv .fu[aria-pressed="true"] { background:var(--ink); color:#fff7ea; }
+.iv .ivask { margin-top:12px; min-height:44px; padding:9px 16px; border:1.5px solid currentColor; border-radius:99px; background:none; color:inherit; font:700 .95rem var(--sans); cursor:pointer; }
+.iv .ivask:disabled { opacity:.6; }
+.iv .ivask[hidden] { display:none; }
+.iv .ivsay { margin:8px 0 0; min-height:1.4em; }
 .ivbar { display:grid; gap:10px; }
 .ivnext { min-height:68px; border:0; border-radius:999px; background:var(--ink); color:#fff7ea; font:700 1.2rem var(--sans); cursor:pointer; }
 .ivnext:disabled { opacity:.4; }

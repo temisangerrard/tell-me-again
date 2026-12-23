@@ -78,7 +78,7 @@ function clipRow(c, box) {
     } else {
       const ta = $(`<textarea class="txt" rows="3" aria-label="What they said. You can edit it."></textarea>`); ta.value = c.text; ta.placeholder = voiced ? "Type what they said" : "Write the story";
       const fit = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
-      ta.oninput = () => { c.text = ta.value; c.tx = c._typing ? "typed" : c.tx === "ai" ? "edited" : c.tx; fit(); note.textContent = c.tx === "edited" ? "Edited by you." : "Written by you."; clearTimeout(saveT);
+      ta.oninput = () => { c.originalText ??= c.text; c.text = ta.value; c.tx = c._typing ? "typed" : c.tx === "ai" ? "edited" : c.tx; fit(); note.textContent = c.tx === "edited" ? "Edited by you." : "Written by you."; clearTimeout(saveT);
         const persist = () => { clearTimeout(saveT); pendingClipEdits.delete(c.id); return saveClip(c); };
         persist.cancel = () => { clearTimeout(saveT); pendingClipEdits.delete(c.id); };
         pendingClipEdits.set(c.id, persist);
