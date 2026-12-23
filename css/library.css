@@ -87,3 +87,10 @@
 .rhead .tile { width:34px; height:34px; border-radius:10px; font-size:1.1rem; }
 .rhead .who b { font-size:1rem; }
 .roomwrap .title { margin-top:12px; }
+
+/* Easier reading for older eyes: the small lines are a little bigger and darker. */
+.nextslim small, .nextup small { font-size:.9rem; }
+.strow .stmeta em { font-size:.9rem; color:color-mix(in srgb, var(--text) 72%, var(--bg)); }
+.st1 { font-size:1rem; color:color-mix(in srgb, var(--text) 78%, var(--bg)); }
+.stday small { font-size:.74rem; }
+.nextup .nuphoto { width:100%; margin-top:10px; min-height:52px; background:#ffffffa6; color:#1d1d1f; border:0; }

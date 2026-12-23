@@ -13,7 +13,8 @@ const getTheme = () => { const t = lsGet("sitting-theme"); return THEMES.some(([
 function applyTheme(t = getTheme()) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = THEME_BG[t]; }
 // Text size: scales everything set in rem, which is the app's text.
 const TEXT_SIZES = [["m", "Standard", "100%"], ["l", "Large", "115%"], ["xl", "Largest", "130%"]];
-const getTextSize = () => { const t = lsGet("sitting-text"); return TEXT_SIZES.some(([k]) => k === t) ? t : "m"; };
+// Someone telling their own stories starts on Large; anyone can change it under Family.
+const getTextSize = () => { const t = lsGet("sitting-text"); return TEXT_SIZES.some(([k]) => k === t) ? t : S.mode === "self" ? "l" : "m"; };
 function applyTextSize(t = getTextSize()) { document.documentElement.style.fontSize = TEXT_SIZES.find(([k]) => k === t)[2]; }
 function themePicker() {
   const body = $(`<div><h2>Pick a look</h2><div class="picks"></div></div>`);
@@ -36,13 +37,13 @@ function render() {
   applyTheme(); applyColor(); applyTextSize(); app.replaceChildren();
   app.className = S.step === 7 ? "app room" : S.step === 0 ? "app landing" : "app";
   host = app;
-  ({0: welcome, 1: nameStep, 2: colorStep, 3: startStep, 4: makeStep, 5: topicsStep, 6: inviteStep, 7: home}[S.step] || welcome)();
+  ({0: welcome, 1: nameStep, 2: colorStep, 3: startStep, 4: makeStep, 5: topicsStep, 6: inviteStep, 7: home, 8: whoseStep}[S.step] || welcome)();
 }
-// Sign-up is two screens: the family's name (1), then whose stories to keep (6). Steps 2 to 5 stay only for anyone part way through
-// the old sign-up; their settings live under Family. Step numbers are saved on the device, so they don't change.
-const FLOW = [1, 6];
-const flowNext = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) + 1] ?? s + 1) : 6;
-const flowBack = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) - 1] ?? s - 1) : 1;
+// Sign-up is three screens: whose stories (8), the family's name (1), then who else to ask (6). Steps 2 to 5 stay only for anyone
+// part way through the old sign-up; their settings live under Family. Step numbers are saved on the device, so they don't change.
+const FLOW = [8, 1, 6];
+const flowNext = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) + 1] ?? 7) : 6;
+const flowBack = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) - 1] ?? 0) : 1;
 // One question per screen: back + progress on top, big headline, one pill button pinned to the bottom.
 function screen(n, title, sub, body, next = "Continue") {
   const at = Math.max(1, FLOW.indexOf(S.step) + 1);

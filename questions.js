@@ -50,7 +50,7 @@ window.QUESTIONS = [
     tip: "This one is usually quiet and tender. Let the silence sit." },
 
   // ---- Home & childhood
-  { c: "home", d: 1, q: "Walk me through the house you grew up in, room by room. Start at the front door.",
+  { id: "home-1sgtqm0", c: "home", d: 1, q: "Walk us through the house you grew up in, room by room. Start at the front door.",
     f: ["What did it smell like in there?", "Where did the family gather?", "Which room was off limits?"],
     tip: "Go slowly and keep asking \"and then?\" at each door. Rooms unlock memories." },
   { c: "home", d: 1, q: "What sounds and smells do you remember from early morning when you were small?",
@@ -59,7 +59,7 @@ window.QUESTIONS = [
   { c: "home", d: 1, q: "Where did you sleep, and who slept next to you?",
     f: ["Who snored?", "What did you whisper about at night?", "Was it ever cold, or too hot?"],
     tip: "A small question that tends to open a big one. Follow where it goes." },
-  { c: "home", d: 2, q: "Who lived in your home, or on your street? Tell me about the person you were closest to.",
+  { id: "home-35b7ax", c: "home", d: 2, q: "Who lived in your home, or on your street? Tell us about the person you were closest to.",
     f: ["What did they do that nobody else did?", "What did they say all the time?", "What do you wish you'd asked them?"],
     tip: "If a name comes up, ask them to spell it, and how they were related." },
   { c: "home", d: 2, q: "What was your favourite place to be when you were a child?",
@@ -97,7 +97,7 @@ window.QUESTIONS = [
 
   // ---- School & fun
   { c: "fun", d: 1, q: "What games did you play as a child, and who did you play with?",
-    f: ["Who always won?", "What were the rules? Teach me one.", "Where did you play?"],
+    f: ["Who always won?", "What were the rules? Teach us one.", "Where did you play?"],
     tip: "Ask them to explain the rules. You might find a game worth playing again." },
   { c: "fun", d: 1, q: "What music did you love when you were young? Where did you hear it?",
     f: ["Did you dance? Who with?", "Who owned the radio?", "Is there a song that still takes you back?"],
@@ -122,7 +122,7 @@ window.QUESTIONS = [
   { c: "work", d: 2, q: "What did your parents do for work? What did an ordinary day look like for them?",
     f: ["When did they leave and when did they come home?", "Did you ever go to where they worked?", "What did they say about their job?"],
     tip: "Ask about the hands: what they did all day, what it cost them." },
-  { c: "work", d: 2, q: "Tell me about a market, shop, farm or workshop that mattered to the family.",
+  { id: "work-1qvnoqh", c: "work", d: 2, q: "Tell us about a market, shop, farm or workshop that mattered to the family.",
     f: ["What did it sound and smell like?", "Who worked there?", "Is it still there?"],
     tip: "Places like this are what a story book is made of. Ask for names." },
   { c: "work", d: 2, q: "What's the hardest you've ever worked? What was it for?",

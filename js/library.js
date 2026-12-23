@@ -75,8 +75,8 @@ function storyLibrary(box) {
 }
 
 // One button for what to do next, always in the same place above the tabs; + holds the other ways in.
-function askDock(box, top, others) {
-  const d = $(`<div class="askdock"><button class="cta" type="button" data-a="ask">Ask ${esc(top.p.n)}</button><button class="plus" type="button" aria-label="Add a story another way">${PLUS_IC}</button></div>`);
+function askDock(box, top, others, label) {
+  const d = $(`<div class="askdock"><button class="cta" type="button" data-a="ask">${esc(label || `Ask ${top.p.n}`)}</button><button class="plus" type="button" aria-label="Add a story another way">${PLUS_IC}</button></div>`);
   d.querySelector('[data-a="ask"]').onclick = () => beginSitting(box, [top.p.n], questionFor(top.p, top.st));
   d.querySelector(".plus").onclick = () => addSheet(box, others);
   return d;
@@ -86,10 +86,13 @@ function addSheet(box, others) {
   let close = () => {};
   const opt = (label, fn) => { const x = $(`<button class="addopt" type="button">${esc(label)}</button>`); x.onclick = () => { close(); fn(); }; list.append(x); };
   const saved = (c) => { if (c) renderSit(box, "Story saved on this device."); };
+  const self = S.mode === "self";
+  if (self) opt("Tell the story of an old photo", async () => saved(await writeStory({ who: ensureSelf().n, photo: true })));
   others.forEach(({ p, st }) => opt(`Ask ${p.n}`, () => beginSitting(box, [p.n], questionFor(p, st))));
-  opt("Tell your own story", () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); });
+  if (self) opt("Ask someone else", () => beginSitting(box, null));
+  else opt("Tell your own story", () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); });
   opt("Write a story", async () => saved(await writeStory({ who: ensureSelf().n })));
-  opt("Add a photo", async () => saved(await writeStory({ who: ensureSelf().n, photo: true })));
+  if (!self) opt("Add a photo", async () => saved(await writeStory({ who: ensureSelf().n, photo: true })));
   close = sheet("Add a story", b); b.append(closeBtn(close));
 }
 

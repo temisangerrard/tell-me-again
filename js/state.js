@@ -33,7 +33,7 @@ try {
   S.color = OLD_COLORS[S.color] || S.color;
   if (!S.chapNew) { S.chapNew = 1; if (S.chapters && S.chapters.length) for (const id of ["us", "parent", "things"]) if (!S.chapters.includes(id)) S.chapters.push(id); } // topics added later reach families made earlier, once
   if (DEV.has("step")) S.step = +DEV.get("step");
-  if (!(S.step >= 0 && S.step <= 7)) S.step = 0;
+  if (!(S.step >= 0 && S.step <= 8)) S.step = 0;
 } catch { S = fresh(); }
 const save = () => { if (DEV.has("data")) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 const $ = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };

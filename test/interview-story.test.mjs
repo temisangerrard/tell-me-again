@@ -159,7 +159,7 @@ test("the film sheet picks answers up to about a minute and a half", () => withA
 test("someone who only agreed to transcription before is asked again before a story is written", () => withApp(async (w, d) => {
   setup(w); w.eval("S.consent.write = false");
   const p = w.eval("canWriteUp()"); await tick();
-  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /writing model/);
+  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /we send the recording to Cloudflare/);
   [...dlg.querySelectorAll("button")].find((b) => /write them up/.test(b.textContent)).click();
   assert.equal(await p, true); assert.equal(w.eval("S.consent.write"), true);
 }));

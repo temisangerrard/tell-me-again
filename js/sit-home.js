@@ -78,7 +78,9 @@ function renderSitHome(box, msg) {
   if (msg) box.append($(`<p class="hint" role="status" style="margin-top:10px">${esc(msg)}</p>`));
   if (inAppBrowser()) box.append($(`<p class="err" style="margin-top:10px">${esc(micMessage())}</p>`)); // Instagram, Facebook: say so before they try to record
 
-  const others = order.filter((x) => x.p.rel !== SELF), top = others[0];
+  const others = order.filter((x) => x.p.rel !== SELF);
+  if (S.mode === "self") { selfHome(box, others, count, msg); return; }
+  const top = others[0];
   if (!top) { // nobody to ask yet
     const first = $(`<section class="first"><h2>Who do you want to hear from?</h2><div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name">${relSel("")}<button class="btn" type="button">Add</button></div></section>`);
     const fin = first.querySelector("input"), fadd = () => { const v = fin.value.trim(); if (!v) return; S.people ||= []; if (!S.people.some((p) => p.n.toLowerCase() === v.toLowerCase())) S.people.push({ n: v, born: "", ...(first.querySelector(".rel").value ? { rel: first.querySelector(".rel").value } : {}) }); save(); renderSitHome(box, msg); };
@@ -95,8 +97,8 @@ function renderSitHome(box, msg) {
       box.append(more);
     }
   } else { // after it, what you made leads: Next up shrinks to one line, and Ask sits at the bottom
-    const q = questionFor(top.p, top.st), why = top.st.stories ? `last told ${ago(top.st.last)}` : "no stories yet";
-    const slim = $(`<section class="nextslim">${avHTML(top.p, top.p.n, 44, "nuav")}<div><small>Next up · ${esc(top.p.n)}, ${esc(why)}</small>${q ? `<p>${esc(q.q)}</p>` : ""}</div></section>`);
+    const q = questionFor(top.p, top.st);
+    const slim = $(`<section class="nextslim">${avHTML(top.p, top.p.n, 44, "nuav")}<div><small>Next for ${esc(top.p.n)}</small>${q ? `<p>${esc(q.q)}</p>` : ""}</div></section>`);
     avPaint(slim); box.append(slim, askDock(box, top, others.slice(1)));
   }
   if (!top || !count) {
@@ -105,8 +107,30 @@ function renderSitHome(box, msg) {
     own.querySelector('[data-a="write"]').onclick = async () => { if (await writeStory({ who: ensureSelf().n })) renderSit(box, "Story saved on this device."); };
     box.append(own);
   }
+  homeTail(box, msg);
+}
+function homeTail(box, msg) {
   if (loreOn()) { const lore = loreSection(box, (m) => renderSitHome(box, m || msg)); if (lore) box.append(lore); } // switched on under Family: what keeps coming up, and who to ask next
-
   const lib = storyLibrary(box); if (lib) box.append(lib); // one story per interview, plus stories typed in
+}
+// Your own stories: the question is for you, an old photo is one tap away, and anyone else you'd ask sits just below.
+function selfHome(box, others, count, msg) {
+  const me = ensureSelf(), st = personStats(me), q = questionFor(me, st), answer = () => beginSitting(box, [me.n], q);
+  if (!count) {
+    const hue = NEXTCOL[hashStr(me.n) % NEXTCOL.length];
+    const card = $(`<section class="nextup" style="--bk:${hue}"><div class="nutop">${avHTML(me, me.n, 72, "nuav")}<div><small>Your first question</small><b>${esc(me.n)}</b></div></div>${q ? `<p class="nuq">${esc(q.q)}</p>` : ""}<button class="cta" type="button" data-a="talk">Start answering</button><button class="btn nuphoto" type="button" data-a="photo">Start with an old photo</button></section>`);
+    avPaint(card); card.querySelector('[data-a="talk"]').onclick = answer;
+    card.querySelector('[data-a="photo"]').onclick = async () => { if (await writeStory({ who: me.n, photo: true })) renderSit(box, "Story saved on this device."); };
+    box.append(card);
+    if (others.length) {
+      const more = $(`<div class="askothers"><span>Or ask</span></div>`);
+      others.forEach(({ p, st: s }) => { const b = $(`<button class="chip" type="button">${esc(p.n)}</button>`); b.onclick = () => beginSitting(box, [p.n], questionFor(p, s)); more.append(b); });
+      box.append(more);
+    }
+  } else {
+    const slim = $(`<section class="nextslim">${avHTML(me, me.n, 44, "nuav")}<div><small>Your next question</small>${q ? `<p>${esc(q.q)}</p>` : ""}</div></section>`);
+    avPaint(slim); box.append(slim, askDock(box, { p: me, st }, others, "Answer the next question"));
+  }
+  homeTail(box, msg);
 }
 

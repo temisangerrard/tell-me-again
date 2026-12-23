@@ -13,7 +13,7 @@ function welcome() {
     <div class="landing-hero">
       <div class="hero2">
         <h1>Keep the stories only <mark>your family</mark> can tell.</h1>
-        <p class="sub">Ask your parents one good question at a time. Their answers become a book the whole family keeps.</p>
+        <p class="sub">One good question at a time, for your parents, your brothers and sisters, or yourself. The answers become a book the whole family keeps.</p>
         <div class="row"><button class="cta" id="go" type="button">Start your family</button><a class="textlink" href="#h-sample">See the pages ↓</a></div>
         <p class="fine">Free to start.</p>
       </div>
@@ -26,7 +26,7 @@ function welcome() {
   el.querySelector("#restore-welcome").onclick = () => { const b = $(`<div><h2>Restore backup</h2></div>`); backupControls(b, false); const close = sheet("Restore backup", b); b.append(closeBtn(close)); };
   el.querySelector("#pvl").onclick = privacySheet;
   const returning = S.step === 7; // someone with a family on this device, shown the landing after signing out
-  el.querySelector("#go").onclick = () => returning ? render() : go(1); el.querySelector("#go2").onclick = () => returning ? render() : go(1);
+  el.querySelector("#go").onclick = () => returning ? render() : go(FLOW[0]); el.querySelector("#go2").onclick = () => returning ? render() : go(FLOW[0]);
   if (returning) { el.querySelector("#go").textContent = "Open my family"; el.querySelector("#go2").textContent = "Open my family"; }
   if (el.querySelector("#si")) el.querySelector("#si").onclick = () => authScreen("in");
   if (el.querySelector("#so")) el.querySelector("#so").onclick = async () => { if (await signOut(false)) toLanding(); else el.querySelector("#so").textContent = "Offline, try again"; };
@@ -46,7 +46,7 @@ function signedInScreen() {
   app.className = "app"; app.replaceChildren();
   const el = $(`<section class="authwrap"><h1>You're in.</h1><p class="sub">Signed in as <b>${esc(account && account.email || "")}</b>. Your family and recordings stay on this device. You can sign out or delete the account any time under Family.</p><button class="cta" id="ok" type="button">Continue</button></section>`);
   app.append(el); host = app;
-  el.querySelector("#ok").onclick = () => { if (S.step === 0) { go(1); return; } /* no family on this device yet: carry on into making one */ render(); if (S.step === 7) { const f = document.querySelector('[data-t="family"]'); if (f) f.click(); } };
+  el.querySelector("#ok").onclick = () => { if (S.step === 0) { go(FLOW[0]); return; } /* no family on this device yet: carry on into making one */ render(); if (S.step === 7) { const f = document.querySelector('[data-t="family"]'); if (f) f.click(); } };
   el.querySelector("#ok").focus();
 }
 // Sign in / create account. Email code first, passkey after that. The server answers "not yet" until accounts are switched on.
@@ -71,7 +71,7 @@ function authScreen(mode = "up") {
     $e("#cf").hidden = step === "email"; $e("#go").textContent = step === "email" ? "Email me a code" : "Check the code";
   };
   el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { mode = b.dataset.m; step = "email"; msg(""); paint(); });
-  $e("#ab").onclick = () => render(); $e("#skip").onclick = () => (S.step > 0 ? render() : go(1)); $e("#pv").onclick = privacySheet;
+  $e("#ab").onclick = () => render(); $e("#skip").onclick = () => (S.step > 0 ? render() : go(FLOW[0])); $e("#pv").onclick = privacySheet;
   $e("#go").onclick = async () => {
     const email = $e("#em").value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg("That email doesn't look right.", true);
@@ -88,14 +88,28 @@ function authScreen(mode = "up") {
   paint(); $e("#em").focus({ preventScroll: true });
 }
 
+// The first question: is this for your own stories, or for someone else's? It sets the words, the questions and the text size.
+const WHOSE = [["self", "Mine", "I'll answer the questions myself"], ["family", "Someone else's", "I'll ask a parent, a grandparent, a brother or a sister"]];
+function whoseStep() {
+  const el = screen(8, "Whose stories are we keeping?", "", `<div class="picks"></div>`), box = el.querySelector(".picks"), n = el.querySelector("#n");
+  WHOSE.forEach(([id, t, d]) => {
+    const b = $(`<button class="pick" type="button" data-w="${id}"><span><b>${t}</b><span class="d">${d}</span></span></button>`);
+    b.setAttribute("aria-pressed", S.mode === id);
+    b.onclick = () => { S.mode = id; save(); applyTextSize(); go(flowNext(8)); };
+    box.append(b);
+  });
+  n.disabled = !S.mode;
+}
+// When it's your own stories, you are one of the people: kept in step with your name.
+function syncSelf() { if (S.mode !== "self" || !S.me.name) return; const p = ensureSelf(); if (p.n !== S.me.name && !S.people.some((x) => x !== p && x.n.toLowerCase() === S.me.name.toLowerCase())) { p.n = S.me.name; save(); } }
 function nameStep() {
-  const el = screen(1, "What's your family called?", "", `
-    <label class="field"><span class="lbl">Family name</span>
-      <input class="inp" id="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" value="${esc(S.name)}" placeholder="e.g. ${pick(SUR)}"></label>
-    <label class="field"><span class="lbl">Your name</span>
-      <input class="inp sm" id="myname" type="text" maxlength="30" autocomplete="off" enterkeyhint="next" value="${esc(S.me.name)}"></label>
-    `);
-  const sync = () => { S.name = el.querySelector("#name").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); el.querySelector("#n").disabled = !famName(S.name); };
+  const self = S.mode === "self";
+  const famF = `<label class="field"><span class="lbl">Family name</span>
+      <input class="inp${self ? " sm" : ""}" id="name" type="text" maxlength="40" autocomplete="off" enterkeyhint="next" value="${esc(S.name)}" placeholder="e.g. ${pick(SUR)}"></label>`;
+  const meF = `<label class="field"><span class="lbl">Your name</span>
+      <input class="inp${self ? "" : " sm"}" id="myname" type="text" maxlength="30" autocomplete="off" enterkeyhint="next" value="${esc(S.me.name)}"></label>`;
+  const el = screen(1, self ? "What's your name?" : "What's your family called?", "", self ? meF + famF : famF + meF);
+  const sync = () => { S.name = el.querySelector("#name").value.trim(); S.me.name = el.querySelector("#myname").value.trim(); if (S.me.name) lsSet("sitting-name", S.me.name); reseat(); save(); el.querySelector("#n").disabled = !famName(S.name) || (self && !S.me.name); };
   el.querySelectorAll("input").forEach((i) => i.oninput = sync); sync(); enterNext(el, () => go(flowNext(1)));
 }
 
@@ -160,8 +174,15 @@ function topicsStep() {
 }
 
 function inviteStep() {
-  const el = screen(6, "Whose stories do you want to keep?", "", ``, "Done");
-  peopleEditor(el.querySelector(".content"), { born: true });
+  const self = S.mode === "self";
+  const el = screen(6, self ? "Anyone you'd like to ask too?" : "Whose stories do you want to keep?", "", ``, "Done");
+  if (self) { // your own birth year first: it picks the history to ask about
+    syncSelf(); const me = ensureSelf();
+    const by = $(`<label class="field"><span class="lbl">The year you were born</span><input class="inp sm" id="myborn" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${esc(me.born || "")}" placeholder="e.g. 1964"></label>`);
+    el.querySelector(".content").append(by); const bi = by.querySelector("input");
+    bi.oninput = () => { bi.value = bi.value.replace(/\D/g, "").slice(0, 4); me.born = bi.value; save(); };
+  }
+  peopleEditor(el.querySelector(".content"), { born: true, skipSelf: self });
   const town = $(`<label class="field" style="margin-top:28px"><span class="lbl">Where the family comes from</span>
     <input class="inp sm" id="town" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(S.town)}" placeholder="e.g. ${pick(PLACE)}"></label>`);
   el.querySelector(".content").append(town); town.querySelector("input").oninput = (e) => { S.town = e.target.value.trim(); save(); };
@@ -174,7 +195,7 @@ function peopleEditor(parent, o = {}) {
   S.people ||= [];
   const wrap = $(`<div class="people"><ul class="plist"></ul><div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name"><button class="btn" type="button">Add</button></div></div>`);
   const ul = wrap.querySelector("ul"), inp = wrap.querySelector("input");
-  const draw = () => ul.replaceChildren(...S.people.map((p, i) => {
+  const draw = () => ul.replaceChildren(...S.people.map((p, i) => [p, i]).filter(([p]) => !(o.skipSelf && p.rel === SELF)).map(([p, i]) => {
     const li = $(`<li>${avHTML(p, p.n, 32)}<span class="pn">${esc(p.n)}</span>${relSel(p.rel, `Who ${esc(p.n)} is to you`)}${o.born ? `<input class="by" type="text" inputmode="numeric" maxlength="4" placeholder="Born" aria-label="Year ${esc(p.n)} was born" value="${esc(p.born || "")}">` : ""}<button class="x" type="button" aria-label="Remove ${esc(p.n)}">×</button></li>`);
     avPaint(li); li.querySelector(".rel").onchange = (e) => { if (e.target.value) p.rel = e.target.value; else delete p.rel; save(); };
     const by = li.querySelector(".by"); if (by) by.oninput = () => { by.value = by.value.replace(/\D/g, "").slice(0, 4); p.born = by.value; save(); };

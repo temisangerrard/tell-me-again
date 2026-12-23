@@ -20,7 +20,8 @@ function privacySheet() {
 function askTxConsent() {
   return new Promise((res) => {
     const b = $(`<div><h2>Write up the stories?</h2>
-      <p class="para" style="margin-top:10px">Cloudflare turns the audio into words, then a writing model there makes one story and paints pictures when you ask, with the family's names, heritage, home town and birth years so names come out right. Neither of us keeps any of it, and you can turn it off under Family. <a href="#" id="pv">Privacy</a></p>
+      <p class="para" style="margin-top:10px">To write a story, we send the recording to Cloudflare, the company that runs our servers. It writes down the words, turns them into one story, and paints pictures if you ask.</p>
+      <p class="para" style="margin-top:10px">The family's names, heritage, home town and birth years go with it, so names come out right. Neither we nor Cloudflare keep any of it. You can turn this off under Family. <a href="#" id="pv">Privacy</a></p>
       <button class="cta" id="ok" type="button" style="margin-top:20px">Yes, write them up</button>
       <button class="btn" id="no" type="button" style="width:100%;margin-top:8px;background:transparent;color:var(--muted)">Not now</button></div>`);
     let done = false; const close = sheet("Write up the stories?", b);
@@ -32,9 +33,9 @@ function askTxConsent() {
 }
 
 // Recording permission belongs to the person speaking, separately from transcription permission.
-function recordingPermission(consequence) {
+function recordingPermission(consequence, solo) {
   return new Promise(resolve => {
-    const body = $(`<div><h2>Allow this recording?</h2><p class="para" style="margin:16px 0">${esc(consequence)}</p><label style="display:flex;gap:12px;align-items:flex-start;margin:20px 0"><input type="checkbox" style="margin-top:5px"><span>Everyone being recorded is 16 or older, or has a parent or guardian present and agreeing.</span></label><button class="cta" type="button" disabled>Allow recording</button><button class="btn" type="button" style="width:100%;margin-top:12px">Not now</button></div>`);
+    const body = $(`<div><h2>Allow this recording?</h2><p class="para" style="margin:16px 0">${esc(consequence)}</p><label style="display:flex;gap:12px;align-items:flex-start;margin:20px 0"><input type="checkbox" style="margin-top:5px"><span>${solo ? "I'm 16 or older." : "Everyone being recorded is 16 or older, or has a parent or guardian here who agrees."}</span></label><button class="cta" type="button" disabled>Allow recording</button><button class="btn" type="button" style="width:100%;margin-top:12px">Not now</button></div>`);
     let settled = false;
     const close = sheet("Recording permission", body);
     const finish = value => { if (settled) return; settled = true; close(); resolve(value); };
