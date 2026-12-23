@@ -105,19 +105,16 @@ function clipRow(c, box) {
 }
 
 function renderSitting(box, msg) {
-  const n = S.sittings.length, st = streak(), f = famName(S.name);
   const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = solo ? "Start talking" : "Start the interview";
-  const back = $(`<button class="btn gback" type="button">‹ Family</button>`);
+  const back = $(`<button class="btn gback" type="button">‹ Stories</button>`);
   back.onclick = () => { if (live) return; sitting = null; pinnedQ = null; renderSit(box); };
-  box.replaceChildren(back, $(`<h1 class="title">Sitting ${n + 1}</h1>`),
-    $(`<div class="smeta"><p>The ${esc(f)} family · Season one${n ? ` · ${n} of ${SEASON} done${st > 1 ? `, ${st} weeks running` : ""}` : ""}</p>
-      <div class="ticks" role="img" aria-label="${Math.min(n, SEASON)} of ${SEASON} sittings done">${[...Array(SEASON)].map((_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>`));
+  box.replaceChildren(back, $(`<h1 class="title">${S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
   // The table: you at the bottom, the storyteller across from you, witnesses either side, the question in the middle.
   const table = $(`<div class="table" role="group" aria-label="Who is at the table"></div>`);
   const seatEls = [0, 1, 2, 3].map((i) => {
     const who = S.seats[i];
     const el = $(`<div class="seat ${SEAT_CLS[i]} ${who ? "on" : ""}"><div class="av" aria-hidden="true" style="--tint:${tintFor(who || "")}">${who ? esc(initial(who)) : "+"}</div><div class="role">${ROLES[i]}</div><div class="nm"${who ? ` title="${esc(who)}"` : ""}>${who ? esc(who) : "Empty chair"}</div></div>`);
-    table.append(el); return el;
+    if (i && (who || i === 1)) table.append(el); return el; // the storyteller and anyone listening; not you, you're holding the phone
   });
   const q = nextQuestion(), ch = q && CHAPTERS.find((c) => c.id === q.c), fu = q ? (q.f && q.f.length ? q.f : FOLLOWUPS.slice(0, 3)) : [];
   const w = $(`<div class="whisper">
@@ -177,6 +174,6 @@ function renderSitting(box, msg) {
   }
   const wu = $(`<button class="btn wide" type="button">Finish this sitting</button>`);
   wu.onclick = () => wrapUp(() => renderSit(box, `Sitting saved. ${streak() > 1 ? `${streak()} weeks running.` : "See you next week."}`));
-  box.append(wu);
+  if (clips.some((c) => c.at >= sitFrom)) box.append(wu); // nothing to finish until something is recorded
 }
 

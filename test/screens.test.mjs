@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { app } from "./app.mjs";
+
+// The three tabs after the screen review: Stories, Book, Family. Each test says what a screen must do and what it must no longer carry.
+async function withApp(fn) { const a = app(); try { await a.ready; await fn(a.w, a.w.document, a); } finally { await a.close(); } }
+const mount = (w, d, fn) => { const box = d.createElement("div"); d.body.append(box); w.__b = box; w.eval(`${fn}(__b)`); return box; };
+const story = (w, sid, who, text) => w.eval(`clips.push({ id: "${sid}", sid: "${sid}", q: "Where did you grow up?", who: "${who}", at: Date.now(), dur: 60, text: ${JSON.stringify(text)}, blob: new Blob(["x"]), url: "blob:${sid}" })`);
+
+test("the tabs are Stories, Book and Family", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; render()');
+  assert.deepEqual([...d.querySelectorAll(".tabbtn")].map((b) => b.textContent.trim()), ["Stories", "Book", "Family"]);
+}));
+
+test("an empty Book says where the first story comes from and sends you there, with no fake preview", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; render()');
+  const box = mount(w, d, "renderMake");
+  assert.match(box.textContent, /Your first story goes here/);
+  assert.equal(box.querySelector(".bookhero"), null, "no cover until there is a story");
+  box.querySelector(".bookempty button").click();
+  assert.equal(d.querySelector('[data-t="sit"]').getAttribute("aria-selected"), "true", "off to Stories");
+}));
+
+test("with stories, Book shows the count and pages, the stories in it, and the magazine button", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; S.people = [{ n: "Mum", born: "1955" }]; render()');
+  story(w, "s1", "Mum", "We lived by the river. ".repeat(40));
+  const box = mount(w, d, "renderMake");
+  assert.ok(box.querySelector(".bookhero .bookcover"), "a cover");
+  assert.match(box.querySelector(".bookfacts").textContent, /1 story/);
+  assert.equal(box.querySelectorAll(".booklist li").length, 1);
+  assert.ok([...box.querySelectorAll("button")].some((b) => /Make the magazine/.test(b.textContent)));
+}));
+
+test("Family is one page: people, the family, words to spell right, your stories, text size; no avatars, colours, themes or games", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; S.people = [{ n: "Mum", born: "1955" }]; render()');
+  const box = mount(w, d, "renderFamily");
+  assert.deepEqual([...box.querySelectorAll("h2.sec")].map((h) => h.textContent), ["People", "The family", "Hearing them right", "Your stories", "Text size", "About"]);
+  assert.match(box.textContent, /Where the family comes from/);
+  assert.ok(box.querySelector("#hints"), "names to spell right");
+  for (const gone of [/Avatar/, /Family colour/, /This season/, /Game sounds/, /Clean white/, /Theme/]) assert.doesNotMatch(box.textContent, gone);
+  assert.equal(box.querySelector(".acctbar"), null, "no account section for someone not signed in");
+}));
+
+test("the names to spell right are saved as you type", () => withApp((w, d) => {
+  w.eval('S.step = 7; render()');
+  const box = mount(w, d, "renderFamily"), i = box.querySelector("#hints");
+  i.value = "Onitsha, Adaeze, Nne"; i.dispatchEvent(new w.Event("input"));
+  assert.equal(w.eval("S.hints"), "Onitsha, Adaeze, Nne");
+}));
+
+test("the theme follows the phone unless someone already picked one", () => withApp((w) => {
+  w.eval('localStorage.removeItem("sitting-theme")');
+  w.matchMedia = (q) => ({ matches: /dark/.test(q) }); w.eval("matchMedia = window.matchMedia");
+  assert.equal(w.eval("getTheme()"), "night");
+  w.matchMedia = () => ({ matches: false }); w.eval("matchMedia = window.matchMedia");
+  assert.equal(w.eval("getTheme()"), "white");
+  w.eval('localStorage.setItem("sitting-theme", "warm")'); assert.equal(w.eval("getTheme()"), "warm");
+}));
+
+test("the interview card shows who you're asking, not you; Finish appears only once something is recorded", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; S.me.name = "Tolu"; S.people = [{ n: "Mum", born: "1955" }]; render()');
+  const box = d.querySelector("#sit"); w.__s = box; w.eval('beginSitting(__s, ["Mum"])');
+  assert.equal(box.querySelector("h1").textContent, "Asking Mum");
+  assert.equal(box.querySelectorAll(".seat").length, 1, "only the storyteller's circle");
+  assert.doesNotMatch(box.textContent, /Season one|Tolu/);
+  assert.ok(![...box.querySelectorAll("button")].some((b) => /Finish this sitting/.test(b.textContent)), "nothing to finish yet");
+  story(w, "s1", "Mum", "We lived by the river."); w.eval("renderSitting(__s)");
+  assert.ok([...box.querySelectorAll("button")].some((b) => /Finish this sitting/.test(b.textContent)));
+}));
+
+test("sign-up asks for birth years and where the family comes from, and keeps them", () => withApp((w, d) => {
+  w.eval('S.step = 6; S.name = "Ade"; render()');
+  assert.ok(d.querySelector(".people"), "the people list"); assert.ok(d.querySelector(".plist, .padd"));
+  const t = d.querySelector("#town"); t.value = "Onitsha"; t.dispatchEvent(new w.Event("input"));
+  assert.equal(w.eval("S.town"), "Onitsha");
+  const add = d.querySelector(".padd input"); add.value = "Mum"; d.querySelector(".padd .btn").click();
+  assert.ok(d.querySelector('.plist input[inputmode="numeric"]'), "a year-born field for each person");
+}));

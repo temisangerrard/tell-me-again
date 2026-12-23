@@ -53,12 +53,12 @@
 <link rel="icon" href="art/icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="art/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="art/icons/apple-touch-icon.png">
-<script>try{var t=localStorage.getItem("sitting-theme");document.documentElement.dataset.theme=["white","warm","night"].includes(t)?t:"white"}catch(e){document.documentElement.dataset.theme="white"}</script>
+<script>try{var t=localStorage.getItem("sitting-theme");document.documentElement.dataset.theme=["white","warm","night"].includes(t)?t:(matchMedia("(prefers-color-scheme: dark)").matches?"night":"white")}catch(e){document.documentElement.dataset.theme="white"}</script>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/landing.css">
 <link rel="stylesheet" href="css/landing2.css">
-<link rel="stylesheet" href="css/book.css">
+<link rel="stylesheet" href="css/lp.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="css/auth.css">
 <link rel="stylesheet" href="css/room.css">
@@ -82,7 +82,6 @@
 <script src="js/onboarding.js"></script>
 <script src="js/prices.js"></script>
 <script src="js/landing.js"></script>
-<script src="js/book.js"></script>
 <script src="js/clips.js"></script>
 <script src="js/transcribe.js"></script>
 <script src="js/stories.js"></script>

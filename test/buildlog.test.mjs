@@ -5,8 +5,8 @@ import { app } from "./app.mjs";
 
 const root = (p) => new URL("../" + p, import.meta.url);
 
-test("the landing page footer links to the build log, and the page exists in the app's design", async () => {
-  const a = app(); try { await a.ready; assert.ok(a.w.document.querySelector('.foot a[href="/building"]'), "footer link"); } finally { await a.close(); }
+test("the build log stays at /building in the app's design, off the landing page that sells the magazine", async () => {
+  const a = app(); try { await a.ready; assert.equal(a.w.document.querySelector('.foot a[href="/building"]'), null, "not in the landing footer"); } finally { await a.close(); }
   assert.ok(existsSync(root("building.html")) && existsSync(root("css/log.css")));
   const html = readFileSync(root("building.html"), "utf8");
   assert.match(html, /css\/base\.css/, "uses the app's tokens and themes"); assert.match(html, /sitting-theme/, "follows the chosen theme");

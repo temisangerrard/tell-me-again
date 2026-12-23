@@ -4,14 +4,15 @@ async function wipeAll() {
   stopLive(); await cancelClipEdits(); clips.forEach(dropUrls); clips = [];
   try { await idbDo("readwrite", (st) => st.clear()); } catch {}
   try { localStorage.removeItem(KEY); } catch {}
-  S = fresh(); tabNow = "sit"; personView = null; render(); window.scrollTo(0, 0);
+  S = fresh(); tabNow = "sit"; render(); window.scrollTo(0, 0);
 }
 let activeVoiceRecording = false;
 let sitting = null; // who is in the interview in progress: the storyteller first
+let sitFrom = 0; // when it began, so Finish shows only once something has been recorded in it
 let live = null; // the recording in progress, if any: {mr, stream}
 const paintHead = () => { const f = famName(S.name), h = document.querySelector(".rhead"); if (!h) return; h.querySelector(".tile").textContent = initial(f); h.querySelector(".who b").textContent = `The ${f} family`; h.querySelector(".who span").textContent = S.town || ""; };
 function stopLive() { if (!live) return; live.mr.onstop = null; try { live.mr.stop(); } catch {} live.stream.getTracks().forEach((t) => t.stop()); live = null; document.querySelectorAll(".rov").forEach((o) => o.remove()); document.body.classList.remove("lock"); }
-const TABS = [["sit", "Sit", ICON.sit], ["make", "Make", ICON.make], ["family", "Family", ICON.family]];
+const TABS = [["sit", "Stories", ICON.sit], ["make", "Book", ICON.make], ["family", "Family", ICON.family]];
 function home() {
   const f = famName(S.name);
   const el = $(`<div class="roomwrap">
