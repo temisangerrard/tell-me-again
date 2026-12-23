@@ -90,6 +90,7 @@ final class Store: ObservableObject {
             }
             save(iv)
         }
+        for iv in interviews where iv.answers.isEmpty { delete(iv.id) } // started, but nothing was ever recorded
         return saved
     }
 

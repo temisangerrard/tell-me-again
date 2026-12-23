@@ -24,8 +24,13 @@ enum Theme {
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> Font {
         .custom("BricolageGrotesque96ptExtraBold-Regular", size: size, relativeTo: style)
     }
-    static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-        .custom("Fraunces-Regular", size: size, relativeTo: style)
+    /// Fraunces is a variable font that defaults to its heaviest weight, so the weight is set explicitly (400), scaled for Dynamic Type.
+    /// Views that use it read `dynamicTypeSize` so they redraw when the text size changes.
+    static func serif(_ size: CGFloat, relativeTo style: UIFont.TextStyle = .body) -> Font {
+        let wght = 0x77676874, opsz = 0x6F70737A
+        let d = UIFontDescriptor(name: "Fraunces-Regular", size: size)
+            .addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: 400, opsz: min(144, max(9, size))]])
+        return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: d, size: size)))
     }
     static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
         .custom("Fraunces-Italic", size: size, relativeTo: style)

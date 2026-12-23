@@ -29,17 +29,17 @@ final class InterviewSession: ObservableObject {
     var questionNumber: Int { answerCount + (answered ? 0 : 1) }
 
     func toggle() async {
-        if recorder.isRecording { await stop() } else { start() }
+        if recorder.isRecording { await stop() } else if !recorder.isStarting { await start() }
     }
 
-    private func start() {
+    private func start() async {
         guard var iv = interview else { return }
         error = nil
         let a = Answer(question: question?.q ?? "", questionID: question?.id)
         iv.answers.append(a)
         store.save(iv) // on record before a sound is made, so a take survives the app being stopped
         do {
-            try recorder.start(to: store.rawURL(a, in: id))
+            try await recorder.start(to: store.rawURL(a, in: id))
             current = a
         } catch {
             iv.answers.removeAll { $0.id == a.id }
@@ -145,7 +145,7 @@ private struct InterviewBody: View {
                 RecordButton(isRecording: recorder.isRecording, level: recorder.level, elapsed: recorder.elapsed) {
                     Task { await session.toggle() }
                 }
-                .disabled(session.saving || (session.question == nil && !recorder.isRecording))
+                .disabled(session.saving || recorder.isStarting || (session.question == nil && !recorder.isRecording))
 
                 Group {
                     if session.answered {
@@ -154,7 +154,7 @@ private struct InterviewBody: View {
                         Button("Another question") { session.anotherQuestion() }.buttonStyle(SecondaryButtonStyle())
                     }
                 }
-                .disabled(recorder.isRecording || session.saving)
+                .disabled(recorder.isRecording || recorder.isStarting || session.saving)
                 .opacity(recorder.isRecording ? 0 : 1)
             }
             .padding(.horizontal, 20)
@@ -179,6 +179,7 @@ private struct InterviewBody: View {
 
     private var statusText: String {
         if recorder.isRecording { return recorder.elapsed.clock }
+        if recorder.isStarting { return "Starting" }
         if session.saving { return "Saving" }
         if session.answered { return "Saved" }
         return "Tap to record"

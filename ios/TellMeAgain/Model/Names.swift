@@ -67,8 +67,8 @@ enum Names {
         let to: String.Index = text.index(r.upperBound, offsetBy: n, limitedBy: text.endIndex) ?? text.endIndex
         var before = String(text[from..<r.lowerBound])
         var after = String(text[r.upperBound..<to])
-        if before.count >= n, let sp = before.firstIndex(of: " ") { before = String(before[before.index(after: sp)...]) }
-        if after.count >= n, let sp = after.lastIndex(of: " ") { after = String(after[..<sp]) }
+        if from > text.startIndex, let sp = before.firstIndex(of: " ") { before = "…" + before[before.index(after: sp)...] }
+        if to < text.endIndex, let sp = after.lastIndex(of: " ") { after = after[..<sp] + "…" }
         return (before, String(text[r]), after)
     }
 

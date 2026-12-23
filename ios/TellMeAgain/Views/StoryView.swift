@@ -125,10 +125,12 @@ struct WritingView: View {
 /// The story itself, as editable text: title, the quote, and the prose.
 struct StoryEditor: View {
     @EnvironmentObject private var store: Store
+    @Environment(\.dynamicTypeSize) private var textSize
     let interviewID: UUID
 
     var body: some View {
         if let s = store.interview(interviewID)?.story {
+            let _ = textSize // redraw the story's font when the text size changes
             VStack(alignment: .leading, spacing: 18) {
                 TextField("Give it a title", text: binding(\.title), axis: .vertical)
                     .font(Theme.display(34, relativeTo: .largeTitle))
@@ -183,7 +185,7 @@ struct NameCheckView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.label.uppercased()).font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
                     if let c = Names.context(of: item.heard, in: text) {
-                        (Text("…" + c.before) + Text(c.word).bold() + Text(c.after + "…"))
+                        (Text(c.before) + Text(c.word).bold() + Text(c.after))
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     TextField(item.heard, text: Binding(get: { i < values.count ? values[i] : "" }, set: { if i < values.count { values[i] = String($0.prefix(60)) } }))

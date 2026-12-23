@@ -21,12 +21,13 @@ struct HomeView: View {
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 8)
 
-                    if store.interviews.isEmpty {
+                    let interviews = store.interviews.filter { !$0.savedAnswers.isEmpty }
+                    if interviews.isEmpty {
                         Text("No stories yet. Start an interview with someone whose stories you want to keep.")
                             .foregroundStyle(Theme.muted)
                     } else {
                         LazyVStack(spacing: 12) {
-                            ForEach(store.interviews) { iv in
+                            ForEach(interviews) { iv in
                                 NavigationLink(value: Route.story(iv.id)) { InterviewRow(interview: iv) }
                                     .buttonStyle(.plain)
                             }

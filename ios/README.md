@@ -28,6 +28,15 @@ xcodebuild -project ios/TellMeAgain.xcodeproj -target TellMeAgain -sdk iphonesim
 xcrun simctl install booted ios/build/Debug-iphonesimulator/TellMeAgain.app && xcrun simctl launch booted app.tellagain.ios
 ```
 
+### Running an interview with no microphone
+
+In debug builds only, `TMA_SAMPLE_AUDIO` can name a folder of 24 kHz mono 16-bit `.caf` files. Each take then uses the next unused file instead of the microphone. Everything after the take is the real path: compressing, transcribing, the names check and the story. To make one from any recording:
+
+```bash
+afconvert -f caff -d LEI16@24000 -c 1 answer.m4a samples/01.caf
+SIMCTL_CHILD_TMA_SAMPLE_AUDIO=$PWD/samples xcrun simctl launch booted app.tellagain.ios
+```
+
 ## Tests
 
 The model, API client and audio-file tests run on the Mac, with no simulator:

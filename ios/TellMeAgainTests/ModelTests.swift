@@ -23,8 +23,10 @@ struct NamesTests {
     @Test func contextShowsWordsAround() throws {
         let c = try #require(Names.context(of: "Enugu", in: "My mother told me I was born in the rainy season in enugu, at home with the midwife singing", around: 20))
         #expect(c.word == "enugu")
-        #expect(c.before == "rainy season in ")
-        #expect(c.after == ", at home with the")
+        #expect(c.before == "…rainy season in ")
+        #expect(c.after == ", at home with the…")
+        let whole = try #require(Names.context(of: "Ngozi", in: "And Ngozi took the wall.", around: 40))
+        #expect(whole.before == "And " && whole.after == " took the wall.") // no ellipsis where nothing was cut
     }
 
     @Test func fixesJoinTheHintsAtTheFront() {
@@ -154,6 +156,15 @@ struct StoreTests {
         stub.reply { _ in (200, json(["text": ""])) }
         await #expect(throws: WriteUpError.self) { try await s.writeUp(iv.id, step: { _ in }, check: { _ in [] }) }
         #expect(s.interview(iv.id)?.answers[0].text == "") // heard as silence, not asked again
+    }
+
+    @Test func interviewsWithNothingRecordedAreCleanedUp() {
+        let s = tempStore()
+        let iv = Interview(storyteller: Person(name: "Mum", rel: "parent"), asker: "Temi")
+        s.save(iv)
+        s.recoverUnfinishedTakes()
+        #expect(s.interview(iv.id) == nil)
+        #expect(!FileManager.default.fileExists(atPath: s.dir(iv.id).path))
     }
 
     @Test func aTakeCutOffMidRecordingIsRecovered() throws {
