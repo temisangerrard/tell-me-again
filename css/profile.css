@@ -59,3 +59,8 @@
 .fam input[type=file] { font:inherit; color:var(--muted); }
 .fam input[type=file]::file-selector-button { font:inherit; font-weight:600; margin-right:12px; padding:10px 18px; min-height:44px; border:0; border-radius:999px; background:var(--surface2); color:var(--ink); cursor:pointer; }
 .plist .rel { text-overflow:ellipsis; }
+
+.fam.acctbar, .local-access { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; overflow-wrap:anywhere; }
+.fam.acctbar .btn { width:100%; }
+.fam.acctbar summary { padding:12px 0; cursor:pointer; }
+.install-app { width:100%; margin-top:12px; }

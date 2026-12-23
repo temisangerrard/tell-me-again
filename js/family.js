@@ -3,7 +3,7 @@
 /* ---------- Family: the people, the family's background, the words to spell right, your stories' safety, text size ---------- */
 function renderFamily(box) {
   box.replaceChildren($(`<h1 class="title">Family</h1>`));
-  const nudge = backupNudge(box); if (nudge) box.append(nudge);
+
   const sec = (title) => { const s = $(`<section class="fam"><h2 class="sec">${title}</h2></section>`); box.append(s); return s; };
   const field = (parent, label, value, o) => {
     const l = $(`<label class="field"><span class="lbl">${label}</span><input class="inp sm" type="text" maxlength="${o.max || 60}" autocomplete="off" value="${esc(value)}" placeholder="${esc(o.ph || "")}"></label>`);
@@ -20,9 +20,17 @@ function renderFamily(box) {
     const note = $(`<p class="err" role="status"></p>`);
     const out = $(`<button class="btn" type="button" style="margin-top:12px">Sign out</button>`); out.onclick = async () => { if (await signOut(false)) toLanding(); else note.textContent = "Couldn't reach the server, so you're still signed in. Try again when you're online."; };
     const dl = $(`<button class="btn danger" type="button" style="margin-top:8px">Delete my account</button>`); dl.onclick = async () => { if (confirm("Delete your account? We remove your email from our records. Your family and stories stay on this phone.")) { if (await signOut(true)) toLanding(); else note.textContent = "Couldn't reach the server. Try again when you're online."; } };
-    acct.append(out, $(`<br>`), dl, note);
+    const manage = $("<details><summary>Manage account</summary></details>");
+    manage.append(dl);
+    acct.append(out, $("<p>Signing out keeps stories accessible on this device.</p>"), note, manage);
+  } else {
+    const guest = $('<section class="local-access"><p>Using this device without an account</p><button class="btn" type="button">Back to start</button></section>');
+    guest.querySelector("button").onclick = toLanding;
+    box.append(guest);
   }
 
+  installControl(box);
+  const nudge = backupNudge(box); if (nudge) box.append(nudge);
   const look = sec("How it looks"); // near the top, where someone who needs it will find it
   chipGroup(look, "Look", LOOKS.map(([k, n]) => [k, n]), (id) => lookNow() === id, (id) => { setLook(id); drawSw(); });
   const swf = $(`<div class="field"><span class="lbl">Colour</span><div class="swatches sm" role="group" aria-label="Colour"></div></div>`), sws = swf.querySelector(".swatches");
@@ -102,4 +110,31 @@ async function feedbackBody() {
 async function sendFeedback() {
   const body = await feedbackBody();
   location.href = "mailto:temisan@settley.co?subject=" + encodeURIComponent("Tell Me Again: something's wrong") + "&body=" + encodeURIComponent(body);
+}
+
+
+// The browser owns installation. Keep its prompt only until it is used.
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installEvent = event;
+});
+window.addEventListener("appinstalled", () => {
+  installEvent = null;
+  document.querySelector(".install-app")?.remove();
+});
+function installControl(box) {
+  if (navigator.standalone || window.matchMedia?.("(display-mode: standalone)").matches) return;
+  const button = $('<button type="button" class="btn install-app">Install Tell Me Again</button>');
+  box.append(button);
+  button.onclick = async () => {
+    if (installEvent) {
+      const event = installEvent;
+      installEvent = null;
+      try { await event.prompt(); await event.userChoice; return; }
+      catch { /* The browser may have withdrawn the prompt. */ }
+    }
+    const guide = $('<div><h2>Add to Home Screen</h2><h3>iPhone or iPad</h3><p class="para">Open tellagain.app in Safari. Tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p><h3>Android or desktop</h3><p class="para">Open the browser menu and choose Install app or Add to Home screen.</p><p class="para">Stories stay in the browser where you recorded them. Save a backup before switching to the installed app.</p></div>');
+    guide.append(closeBtn(sheet("Add to Home Screen",guide)));
+  };
 }
