@@ -1,0 +1,45 @@
+# Tell Me Again for iPhone
+
+A native SwiftUI app. It does what the web app's interview does: choose who is telling, ask one question at a time from the shared question bank, record each answer on the phone, then write the whole interview up as one story in the storyteller's own words.
+
+No third-party packages. iOS 17 or later.
+
+## How it works
+
+- **Questions** come from `questions.js` at the repo root, copied into `TellMeAgain/Resources/questions.json`. After editing the questions, run `node ios/tools/export-questions.mjs` from the repo root and commit the JSON.
+- **Recording** (`Audio/`). Each answer is recorded as uncompressed CAF, so whatever reached the disk can still be read if the app is stopped mid-answer. The answer is written to `interview.json` before recording starts. When the take ends it is compressed to AAC (`.m4a`, about 0.5 MB a minute) and the CAF is deleted. On the next launch, `Store.recoverUnfinishedTakes()` repairs the header of any take that was cut off and keeps it. Background audio is on, so recording carries on with the screen locked.
+- **On the phone only** (`Model/Store.swift`). Each interview has its own folder in Application Support (`interview.json` plus its recordings), and `family.json` holds your name, the people, the names list and consent. The server keeps nothing.
+- **Write-up** (`Store.writeUp`, same steps as `js/interview-story.js`):
+  1. Every answer goes to `POST https://tellagain.app/api/transcribe` as `audio/mp4`. The family's names go in the `x-names` header, URL-encoded and at most 170 characters, never in the URL.
+  2. `POST /api/story` with `task: "names"` lists the words to check. You correct them on the "Check the names" screen. The corrections go into the answers and to the front of the family's names list.
+  3. `POST /api/story` writes the story: title, text and quote. All three can be edited.
+- **Consent** (`Model/Consent.swift`, `Views/ConsentViews.swift`), as in `js/privacy.js`. The app asks before the first recording ("Allow this recording?", 16 or older) and asks again before any audio or text leaves the phone ("Write up the stories?"). You can withdraw consent under Family.
+- **Design.** The web app's tokens (white by default, night when the phone is dark, accent `#E26B3F`), Bricolage Grotesque for headings and Fraunces for the story, both from `fonts/`. Every font scales with Dynamic Type, and controls have VoiceOver labels.
+
+## Build and run
+
+Open `ios/TellMeAgain.xcodeproj` in Xcode, pick an iPhone simulator, and press Run. You don't need a signing team to run it in the Simulator.
+
+Xcode 26 needs its matching iOS Simulator platform (Xcode > Settings > Components). Without it, Xcode lists no simulators. Until it's installed, this builds and runs on an older simulator runtime, leaving out only the app icon:
+
+```bash
+xcodebuild -project ios/TellMeAgain.xcodeproj -target TellMeAgain -sdk iphonesimulator -arch arm64 \
+  EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets ASSETCATALOG_COMPILER_APPICON_NAME= ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME= build
+xcrun simctl install booted ios/build/Debug-iphonesimulator/TellMeAgain.app && xcrun simctl launch booted app.tellagain.ios
+```
+
+## Tests
+
+The model, API client and audio-file tests run on the Mac, with no simulator:
+
+```bash
+cd ios && swift test
+```
+
+The same files make up the `TellMeAgainTests` target in Xcode (Product > Test), once a simulator is available. The API tests use a stub network, so they never call the live server.
+
+## Before the App Store
+
+- Apple Developer account ($99/year), then set the signing team and check the bundle id `app.tellagain.ios`.
+- The privacy notice (`PrivacyView`) and Apple's privacy "nutrition label": audio and text are sent to Cloudflare for processing and not kept, and there is no tracking.
+- The live API needs no changes for the app. URLSession sends no `Origin` header, so the worker's same-origin check lets it through. Rate limits are per IP address, the same as for the web app.
