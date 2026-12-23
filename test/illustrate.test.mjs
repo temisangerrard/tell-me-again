@@ -15,3 +15,11 @@ test("the painter is told the storyteller's era and the family background", () =
   assert.match(p, /born about 1958, so a child around 1963 to 1973/); assert.match(p, /Family background: Igbo; comes from London/); assert.match(p, /the asker's parent/);
   assert.match(scenePrompt({ text: "x", born: "nonsense" }), /Storyteller's age: \(not given\)/);
 });
+
+test("a family's picture style goes into every prompt, and anything unknown falls back to the house style", async () => {
+  const { ART_STYLES, artStyle } = await import("../src/illustrate.js");
+  const plan = { setting: "Ibadan, the 1980s", cast: "a young man in a white shirt" }, s = { scene: "He waits outside an office." };
+  assert.match(artPrompt(plan, s, "ink"), /Ink line drawing/); assert.match(artPrompt(plan, s, "print"), /linocut/);
+  for (const bad of [undefined, "", "constructor", "__proto__", "<x>"]) assert.equal(artStyle(bad), ART_STYLE);
+  for (const k of Object.keys(ART_STYLES)) assert.match(ART_STYLES[k], /Not a photograph\. No text/, `${k} keeps the rules`);
+});

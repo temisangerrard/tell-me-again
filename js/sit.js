@@ -144,7 +144,7 @@ function renderSitting(box, msg) {
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") { rs.textContent = "This browser can't record yet. Try the latest Chrome or Safari."; return; }
     if (restoring) return;
     rec.disabled = true;
-    const permitted = await recordingPermission(solo ? "Your voice will be saved on this phone." : "Ask everyone present first. Their voices will be saved on this phone.", solo);
+    const permitted = await beforeRecording(S.seats[1] || "Storyteller", solo);
     if (!permitted || !box.isConnected || box.hidden || restoring) { rec.disabled = false; return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -175,5 +175,6 @@ function renderSitting(box, msg) {
   const wu = $(`<button class="btn wide" type="button">Finish this sitting</button>`);
   wu.onclick = () => wrapUp(() => renderSit(box, `Sitting saved. ${streak() > 1 ? `${streak()} weeks running.` : "See you next week."}`));
   if (clips.some((c) => c.at >= sitFrom)) box.append(wu); // nothing to finish until something is recorded
+  if (autoRec) { autoRec = false; rec.click(); } // "Ask Dad" and "Start answering" go straight to recording
 }
 

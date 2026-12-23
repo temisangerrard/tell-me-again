@@ -4,6 +4,13 @@
 import { STORY_MODEL, STORY_BACKUP } from "./story.js";
 export const ART_MODEL = "@cf/leonardo/lucid-origin";
 export const ART_STYLE = "Painterly editorial illustration for a family memoir book, muted warm palette of terracotta, ochre, deep green and cream, soft grain, gentle light. Not a photograph. No text, no letters, no words, no signature.";
+// The family picks one style for all its pictures, so a book always looks like one set. Same rules in each: never photo-like, no text.
+export const ART_STYLES = {
+  painted: ART_STYLE,
+  ink: "Ink line drawing with a loose watercolour wash for a family memoir book, warm paper ground, limited palette of sepia, indigo and a touch of terracotta, hand-drawn and gentle. Not a photograph. No text, no letters, no words, no signature.",
+  print: "Bold linocut print for a family memoir book, two or three flat colours of deep green, terracotta and black on cream paper, carved texture, strong simple shapes. Not a photograph. No text, no letters, no words, no signature.",
+};
+export const artStyle = (k) => (typeof k === "string" && Object.hasOwn(ART_STYLES, k) ? ART_STYLES[k] : ART_STYLE);
 const clean = (s, n) => String(s == null ? "" : s).replace(/<[^>]*>/g, " ").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 export const MAX_ART = 3;
 
@@ -30,7 +37,7 @@ export function parseArtPlan(t, story = "") {
 }
 export const parseScenes = (t, story) => parseArtPlan(t, story).scenes;
 // One picture's prompt: the moment, then the shared setting and cast, then the house style. Same words in every picture keep the set together.
-export const artPrompt = (plan, s) => [s.scene, plan.setting && `Setting: ${plan.setting}`, plan.cast && `People: ${plan.cast}`, ART_STYLE].filter(Boolean).join(" ");
+export const artPrompt = (plan, s, style) => [s.scene, plan.setting && `Setting: ${plan.setting}`, plan.cast && `People: ${plan.cast}`, artStyle(style)].filter(Boolean).join(" ");
 const toB64 = async (r) => {
   if (r instanceof ReadableStream) { const buf = new Uint8Array(await new Response(r).arrayBuffer()); let s = ""; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768)); return btoa(s); }
   return r && (r.image || (r.result && r.result.image)) || "";
@@ -56,7 +63,7 @@ export async function illustrate(req, env, ip, strict, json) {
   const scenes = plan.scenes; if (!scenes.length) return json({ error: "Couldn't find a scene to draw. Please try again." }, 502);
   const art = await Promise.all(scenes.slice(0, n).map(async (s, i) => {
     try {
-      const r = await env.AI.run(env.ART_MODEL || ART_MODEL, { prompt: artPrompt(plan, s), width: i === 0 ? 1024 : 1280, height: i === 0 ? 1280 : 960 });
+      const r = await env.AI.run(env.ART_MODEL || ART_MODEL, { prompt: artPrompt(plan, s, b.style), width: i === 0 ? 1024 : 1280, height: i === 0 ? 1280 : 960 });
       const image = await toB64(r); return image ? { image, line: s.line, type: "image/jpeg" } : null;
     } catch (e) { console.error("art failed:", e && e.message); return null; }
   }));

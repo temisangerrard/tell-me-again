@@ -55,7 +55,11 @@ const MAG_FONT = "fonts/3b58e8bdf7.woff2"; // Bricolage Grotesque, Latin, every 
 async function magazineFont() { try { const r = await fetch(MAG_FONT); return r.ok ? await dataUrl(await r.blob()) : ""; } catch { return ""; } }
 const SAFE_FONT = /^data:(font\/woff2|application\/octet-stream|application\/font-woff2);base64,[A-Za-z0-9+/]+=*$/;
 
-function buildMagazine(ids, photos = {}, art = {}, font = "") {
+// Two looks for the book: Magazine (full-bleed pictures, bold headings) and Classic (framed pictures, all serif, quiet ink on paper).
+const BOOK_TPLS = [["magazine", "Magazine"], ["classic", "Classic"]];
+const MADE_WITH = "Made with Tell Me Again · tellagain.app"; // on every book, so people who see one know where it came from
+function buildMagazine(ids, photos = {}, art = {}, font = "", tpl = S.bookTpl) {
+  tpl = BOOK_TPLS.some(([k]) => k === tpl) ? tpl : "magazine";
   if (!Array.isArray(ids) || !ids.length) throw new Error("Choose at least one story with a transcript.");
   const items = bookItems(), selected = ids.map(id => items.find(c => c.id === id));
   if (new Set(ids).size !== ids.length || selected.some(c => !c || !((c.text && c.text.trim()) || photos[c.id]))) throw new Error("Every selected story needs a transcript.");
@@ -80,7 +84,7 @@ function buildMagazine(ids, photos = {}, art = {}, font = "") {
     const qa = c.qa && c.qa.length ? `<section class="iv"><span class="kick">From the interview</span><h3>What ${me ? esc(me) : "we"} asked</h3><dl>${c.qa.map((x) => `${x.q ? `<dt>${esc(x.q)}</dt>` : ""}<dd>${esc(x.a)}</dd>`).join("")}</dl></section>` : "";
     return `${hero && !onCover ? `<section class="sheet pic"><img class="bleed" src="${hero.src}" alt="">${hero.line ? `<p class="piccap">“${esc(hero.line)}”</p>` : ""}</section>` : ""}
     <article><span class="kick">${num(i)}${c.who ? ` · ${esc(c.who)}` : ""}</span><h2>${esc(c.q)}</h2>${c.quote && !hero ? `<p class="dek">“${esc(c.quote)}”</p>` : ""}${!hero && photo ? fig({ src: photo, line: "", painted: false }, c) : ""}
-      <div class="story-text">${body}</div><p class="recorded">${c.voiced ? "Recorded" : "Written"} ${esc(new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}${c.who ? ` · ${esc(c.who)}` : ""}</p>${qa}</article>${quote}`;
+      <div class="story-text">${body}</div><p class="recorded">${c.voiced ? "Recorded" : "Written"} ${esc(new Date(c.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}${c.who ? ` · ${esc(c.who)}` : ""}<span class="made">${MADE_WITH}</span></p>${qa}</article>${quote}`;
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'"><title>${esc(family)} — Family stories</title><style>
   ${SAFE_FONT.test(font) ? `@font-face{font-family:"House";src:url(${font}) format("woff2");font-weight:400 800;font-display:block}` : ""}
@@ -113,27 +117,40 @@ function buildMagazine(ids, photos = {}, art = {}, font = "") {
   .quote cite{display:block;margin-top:16px;font:600 11px var(--display);letter-spacing:.18em;text-transform:uppercase;font-style:normal;color:var(--warm)}
   .back{background:var(--accent);color:var(--cream);display:flex;flex-direction:column;justify-content:flex-end;padding:9% 8%}.back b{font:800 40px/1 var(--display);letter-spacing:-.02em}
   .back p{font:italic 19px/1.45 var(--serif);margin:14px 0 30px;max-width:26em}.back span{font:600 10px var(--display);letter-spacing:.16em;text-transform:uppercase;border-top:1px solid rgba(246,239,227,.45);padding-top:14px}
+  .recorded .made{float:right;letter-spacing:.1em;opacity:.8}.madeby{margin-top:22px;font:600 10px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .tpl-classic{--display:var(--serif)}.tpl-classic .cover,.tpl-classic .back,.tpl-classic .quote{background:var(--paper);color:var(--ink)}
+  .tpl-classic .cover::after,.tpl-classic .quote::after{display:none}.tpl-classic .cover .bleed{top:17%;left:10%;width:80%;height:46%;border-radius:2px}
+  .tpl-classic .mast,.tpl-classic .head{color:var(--ink)}.tpl-classic .mast{border-color:var(--rule)}.tpl-classic .head .kick{color:var(--accent)}.tpl-classic .head h1{font-weight:600;font-size:clamp(32px,7vw,54px)}
+  .tpl-classic .sheet.pic .bleed{top:8%;left:8%;width:84%;height:76%}.tpl-classic .piccap{color:var(--ink);text-shadow:none;bottom:5%}
+  .tpl-classic .quote .bleed{display:none}.tpl-classic .quote blockquote{color:var(--ink);top:28%;bottom:auto}.tpl-classic .quote p{font-weight:500;font-style:italic}.tpl-classic .quote cite{color:var(--accent)}
+  .tpl-classic .facts{background:none;color:var(--ink);border-top:1.5px solid var(--ink);border-radius:0;padding:18px 0}.tpl-classic .facts b{color:var(--accent)}
+  .tpl-classic .back span{border-color:var(--rule)}.tpl-classic .story-text .lead{font-variant:small-caps;color:var(--ink);font-weight:600}.tpl-classic article h2,.tpl-classic .contents h2{font-weight:600}
   @media(max-width:560px){body{font-size:17px}.contents,article{padding:36px 22px}}
   @page{size:A4;margin:0}
   @media print{html,body{background:var(--paper)}.sheet,article{max-width:none;margin:0}.sheet{width:210mm;height:297mm;aspect-ratio:auto;break-after:page}article{padding:20mm 20mm 18mm;break-after:page}.contents{width:auto;height:auto;min-height:297mm}h2,h3,dt{break-after:avoid}p,dd{orphans:3;widows:3}}
-  </style></head><body>
+  </style></head><body class="tpl-${tpl}">
   <section class="sheet cover${cover ? "" : " plain"}">${cover ? `<img class="bleed" src="${cover.src}" alt="">` : ""}<div class="mast"><b>The ${esc(family)}s</b><span>Issue one · ${esc(issued)}</span></div>
     <div class="head"><span class="kick">${esc([lead.who, S.town].filter(Boolean).join(" · ") || "Family stories")}</span><h1>${esc(lead.q)}</h1><p>${selected.length === 1 ? `${esc(lead.who || "A story")}, in ${lead.who ? "their" : "our"} own words` : `${selected.length} stories, in ${voices.length === 1 ? esc(voices[0]) + "'s" : "our"} own words`}${me ? `. Told to ${esc(me)}.` : "."}</p></div></section>
   <section class="sheet contents"><span class="kick">In this issue</span><h2>${voices.length === 1 ? `${esc(voices[0])}, in their own words` : "Our stories"}</h2>
     <ol>${selected.map((c, i) => `<li><span>${num(i)}</span><div><b>${esc(c.q)}</b><em>${esc(c.who || "")}</em></div></li>`).join("")}</ol>
-    <div class="facts"><div><b>${selected.length}</b>${selected.length === 1 ? "story" : "stories"}</div><div><b>${voices.length || 1}</b>${voices.length === 1 ? "voice" : "voices"}</div><div><b>${esc(issued)}</b>issued</div></div></section>
+    <div class="facts"><div><b>${selected.length}</b>${selected.length === 1 ? "story" : "stories"}</div><div><b>${voices.length || 1}</b>${voices.length === 1 ? "voice" : "voices"}</div><div><b>${esc(issued)}</b>issued</div></div><p class="madeby">${MADE_WITH}</p></section>
   ${selected.map(story).join("")}
-  <section class="sheet back"><b>The ${esc(family)}s</b>${S.saying ? `<p>“${esc(S.saying)}”</p>` : `<p>Recorded at home, in their own words.</p>`}<span>Tell Me Again · ${esc(issued)}</span></section>
+  <section class="sheet back"><b>The ${esc(family)}s</b>${S.saying ? `<p>“${esc(S.saying)}”</p>` : `<p>Recorded at home, in their own words.</p>`}<span>${MADE_WITH} · ${esc(issued)}</span></section>
   </body></html>`;
 }
 function magazineSheet() {
   const available = bookItems();
   const body = $(`<div><h2>Make a magazine</h2><div class="mag-stories"></div><label style="display:flex;gap:12px;align-items:flex-start;margin:24px 0"><input id="reviewed" type="checkbox" style="margin-top:5px"><span>I've reviewed these transcripts and have permission to include them.</span></label><button class="cta" type="button" disabled>Preview magazine</button><p class="err" role="status"></p></div>`);
-  const selected = new Set();
+  const selected = new Set(available.map((c) => c.id)); // every story starts in the book; untick any to leave out
+  // The book's look, chosen once and kept.
+  const tpl = $(`<div class="field"><span class="lbl">Style</span><div class="chips" role="group" aria-label="Style">${BOOK_TPLS.map(([k, l]) => `<button class="chip" type="button" data-tpl="${k}" aria-pressed="${(S.bookTpl || "magazine") === k}">${l}</button>`).join("")}</div></div>`);
+  tpl.querySelectorAll(".chip").forEach((b) => b.onclick = () => { S.bookTpl = b.dataset.tpl; save(); tpl.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", x === b)); });
+  body.querySelector("h2").after(tpl);
   const go = body.querySelector(".cta"), reviewed = body.querySelector("#reviewed");
   const sync = () => { go.disabled = !selected.size || !reviewed.checked; };
   available.forEach(c => {
     const row = $(`<label style="display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line);padding:16px 0"><input type="checkbox" style="margin-top:5px"><span>${esc(c.q)}${c.art && c.art.length ? ` · ${c.art.length} ${c.art.length === 1 ? "picture" : "pictures"}` : c.photo ? " · with photo" : ""}</span></label>`);
+    row.querySelector("input").checked = true;
     row.querySelector("input").onchange = e => { if (e.target.checked) selected.add(c.id); else selected.delete(c.id); reviewed.checked = false; sync(); };
     body.querySelector(".mag-stories").append(row);
   });
@@ -146,7 +163,14 @@ function magazineSheet() {
       const preview = $(`<div><h2>Family magazine</h2><iframe title="Family magazine preview" sandbox="" style="width:100%;height:55vh;border:1px solid var(--line);margin:20px 0"></iframe><button class="cta" type="button">Print / Save PDF</button><button class="btn" type="button" style="width:100%;margin-top:12px">Download magazine</button><p class="err" role="status"></p></div>`);
       preview.querySelector("iframe").srcdoc = html;
       const closePreview = sheet("Family magazine", preview); preview.append(closeBtn(closePreview));
-      preview.querySelector(".btn").onclick = () => downloadFile(new Blob([html], { type: "text/html" }), "family-magazine.html");
+      const file = `${(famName(S.name) || "family").replace(/[^\p{L}\p{N}]+/gu, "-")}-stories.html`, blob = new Blob([html], { type: "text/html" });
+      preview.querySelector(".btn").onclick = () => downloadFile(blob, file);
+      const share = $(`<button class="btn" type="button" style="width:100%;margin-top:12px">Share with the family</button>`); preview.querySelector(".btn").before(share);
+      share.onclick = async () => { // the whole book as one file they can open on any phone; a download where sharing isn't offered
+        const f = typeof File === "function" ? new File([blob], file, { type: "text/html" }) : null;
+        try { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: `The ${famName(S.name) || "family"} stories` }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+        downloadFile(blob, file);
+      };
       preview.querySelector(".cta").onclick = () => {
         const publication = window.open("", "_blank");
         if (!publication) { preview.querySelector(".err").textContent = "Allow pop-ups to print the magazine, or download it and print from your browser."; return; }

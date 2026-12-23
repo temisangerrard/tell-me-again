@@ -94,3 +94,8 @@
 .st1 { font-size:1rem; color:color-mix(in srgb, var(--text) 78%, var(--bg)); }
 .stday small { font-size:.74rem; }
 .nextup .nuphoto { width:100%; margin-top:10px; min-height:52px; background:#ffffffa6; color:#1d1d1f; border:0; }
+/* Family: the colour swatches, smaller than at sign-up */
+.swatches.sm { grid-template-columns:repeat(9,1fr); gap:8px; margin-top:8px; } .swatches.sm .sw { min-height:0; border-radius:50%; }
+@media (max-width:420px) { .swatches.sm { grid-template-columns:repeat(5,1fr); } }
+/* A moving parent carries fixed children with it, so the Stories tab fades in without sliding: the Ask button stays put. */
+@starting-style { #sit:has(.askdock) { transform:none; } }

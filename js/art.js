@@ -24,7 +24,7 @@ function drawStory(sid) {
     if (!st || !st.text || !host) throw new Error("Write up the story first.");
     const have = host.art || [];
     if (have.length >= ART_MAX) throw new Error(`A story can have ${ART_MAX} pictures. Remove one to draw another.`);
-    let r; try { r = await fetch("/api/illustrate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: st.title || "", who: st.who || "", ...artContext(st.who), text: st.text, count: Math.min(3, ART_MAX - have.length) }) }); }
+    let r; try { r = await fetch("/api/illustrate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: st.title || "", who: st.who || "", ...artContext(st.who), text: st.text, style: S.artStyle || "painted", count: Math.min(3, ART_MAX - have.length) }) }); }
     catch { throw new Error("You're offline. Draw the pictures when you're back online."); }
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "The pictures didn't come out. Please try again.");
     const fresh = [];
