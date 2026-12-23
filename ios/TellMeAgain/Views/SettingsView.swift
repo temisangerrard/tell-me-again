@@ -30,7 +30,7 @@ struct SettingsView: View {
         Form {
             if store.needsBackup {
                 Section {
-                    Text("Save a backup of your latest stories and recordings.")
+                    Text("Your stories are on this phone. Save a copy to keep them safe.")
                     Button("Save backup") { backup() }
                 }
             }
@@ -144,9 +144,9 @@ struct PersonEditor: View {
                     ForEach(QuestionBank.shared.relations.filter { $0.id != "self" }) { Text($0.label).tag($0.id) }
                 }
             }
-            TextField("Birth year (optional)", text: $year).keyboardType(.numberPad)
+            TextField("Birth year", text: $year).keyboardType(.numberPad)
                 .onChange(of: year) { _, value in year = String(value.filter(\.isNumber).prefix(4)) }
-            TextField("Where they grew up (optional)", text: $place)
+            TextField("Where they grew up", text: $place)
         }
         .navigationTitle(person.name)
         .toolbar { Button("Save") {
