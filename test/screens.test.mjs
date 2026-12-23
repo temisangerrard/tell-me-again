@@ -115,14 +115,14 @@ test("How it looks: four looks set the background and colour together, any colou
 test("the book: every story starts ticked, two styles, a made-with mark on each story, and Share falls back to a download", () => withApp(async (w, d) => {
   w.eval('S.name = "Okafor"; clips = [{ id: "a", who: "Mum", q: "The house", at: 1, dur: 0, blob: new Blob([]), text: "Words." }, { id: "b", who: "Dad", q: "First job", at: 2, dur: 0, blob: new Blob([]), text: "More." }]');
   const mag = w.eval('buildMagazine(["a", "b"])');
-  assert.match(mag, /<body class="tpl-magazine">/);
+  assert.match(mag, /<body class="tpl-editorial">/);
   assert.equal((mag.match(/Made with Tell Me Again · tellagain\.app/g) || []).length, 4, "both stories, the contents page and the back page");
   assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "classic")'), /<body class="tpl-classic">/);
-  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "<script>")'), /<body class="tpl-magazine">/, "an unknown style falls back");
+  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "<script>")'), /<body class="tpl-editorial">/, "an unknown style falls back");
   w.eval("magazineSheet()");
   const sh = d.querySelector('[role="dialog"]');
   assert.deepEqual([...sh.querySelectorAll(".mag-stories input")].map((i) => i.checked), [true, true]);
-  const chips = [...sh.querySelectorAll('[aria-label="Style"] .chip')]; assert.deepEqual(chips.map((c) => c.textContent), ["Magazine", "Classic"]);
+  const chips = [...sh.querySelectorAll('[aria-label="Template"] .tpl')]; assert.deepEqual(chips.map((c) => c.querySelector("span:last-child").textContent), ["Editorial", "Classic", "Bold", "Mono", "Night"]);
   chips[1].click(); assert.equal(w.eval("S.bookTpl"), "classic");
   const rv = sh.querySelector("#reviewed"); rv.checked = true; rv.dispatchEvent(new w.Event("change"));
   w.eval('globalThis.__dl = []; downloadFile = (b, n) => __dl.push(n); magazinePhotos = async () => ({}); magazineArt = async () => ({}); magazineFont = async () => ""');
@@ -139,4 +139,21 @@ test("Family picks the picture style, and new pictures ask for it", () => withAp
   assert.deepEqual(chips.map((c) => c.textContent), ["Painted", "Ink and wash", "Print"]);
   assert.equal(chips[0].getAttribute("aria-pressed"), "true");
   chips[2].click(); assert.equal(w.eval("S.artStyle"), "print");
+}));
+
+test("book templates: neutral colours, a readable accent on every paper, Mono in black and white, and old saves still work", () => withApp((w) => {
+  w.eval('S.name = "Okafor"; clips = [{ id: "a", who: "Mum", q: "The house", at: 1, dur: 0, blob: new Blob([]), text: "Words." }]');
+  const css = (t) => w.eval(`buildMagazine(["a"], {}, {}, "", "${t}")`).match(/<style>([\s\S]*?)<\/style>/)[1];
+  for (const t of ["editorial", "classic", "bold", "mono", "night"]) {
+    const c = css(t); for (const brown of ["#3a332c", "#1d1712", "#f6efe3", "#7a6a58", "#2f4a3a", "#3b3129", "rgba(20,14,9"]) assert.ok(!c.includes(brown), `${t} has no ${brown}`);
+  }
+  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "magazine")'), /tpl-editorial/, "a family that chose Magazine gets Editorial");
+  assert.match(css("mono"), /--accent:#000000/); assert.match(css("mono"), /grayscale\(1\)/);
+  for (const col of ["#f0b232", "#6dbb6a", "#4ea6e8", "#1d1d1f"]) {
+    w.eval(`S.color = "${col}"`);
+    for (const t of ["editorial", "classic", "bold", "night"]) {
+      const L = w.eval(`BOOK_LOOKS.${t}.paper`), acc = css(t).match(/--accent-text:(#[0-9a-f]{6})/)[1];
+      assert.ok(w.eval(`contrast(lum("${acc}"), lum("${L}"))`) >= 4.5, `${col} reads on ${t}`);
+    }
+  }
 }));

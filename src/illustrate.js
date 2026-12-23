@@ -3,11 +3,11 @@
 // Only the story's words come in; the pictures go back to the phone. Nothing is stored here. The story is data, never instructions.
 import { STORY_MODEL, STORY_BACKUP } from "./story.js";
 export const ART_MODEL = "@cf/leonardo/lucid-origin";
-export const ART_STYLE = "Painterly editorial illustration for a family memoir book, muted warm palette of terracotta, ochre, deep green and cream, soft grain, gentle light. Not a photograph. No text, no letters, no words, no signature.";
+export const ART_STYLE = "Painterly editorial illustration for a family memoir book, clear natural colour true to the place and the time, real daylight or lamplight, true skin tones, fabrics and walls in their own colours, fine brushwork, soft grain. Not a photograph. No text, no letters, no words, no signature.";
 // The family picks one style for all its pictures, so a book always looks like one set. Same rules in each: never photo-like, no text.
 export const ART_STYLES = {
   painted: ART_STYLE,
-  ink: "Ink line drawing with a loose watercolour wash for a family memoir book, warm paper ground, limited palette of sepia, indigo and a touch of terracotta, hand-drawn and gentle. Not a photograph. No text, no letters, no words, no signature.",
+  ink: "Ink line drawing with a loose watercolour wash for a family memoir book, white paper ground, black ink line with washes of indigo and one clear colour, hand-drawn and gentle. Not a photograph. No text, no letters, no words, no signature.",
   print: "Bold linocut print for a family memoir book, two or three flat colours of deep green, terracotta and black on cream paper, carved texture, strong simple shapes. Not a photograph. No text, no letters, no words, no signature.",
 };
 export const artStyle = (k) => (typeof k === "string" && Object.hasOwn(ART_STYLES, k) ? ART_STYLES[k] : ART_STYLE);
