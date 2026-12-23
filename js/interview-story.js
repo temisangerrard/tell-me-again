@@ -43,7 +43,7 @@ async function applyNameFixes(sid, fixes) {
   for (const c of parts) {
     if (!c.text) continue; let t = c.text;
     for (const f of fixes) t = t.replace(nameRe(f.heard), (_, pre) => pre + f.to);
-    if (t !== c.text) { c.text = t; c.tx = "edited"; try { await saveClip(c); } catch {} }
+    if (t !== c.text) { c.originalText ??= c.text; c.text = t; c.tx = "edited"; try { await saveClip(c); } catch {} }
   }
   const have = String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
   const add = fixes.map((f) => f.to).filter((x) => !have.some((h) => h.toLowerCase() === x.toLowerCase()));

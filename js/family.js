@@ -43,7 +43,7 @@ function renderFamily(box) {
   chipGroup(fam, "Topics to ask about", CHAPTERS.map((c) => [c.id, c.label]), (id) => S.chapters.includes(id), (id) => { S.chapters = S.chapters.includes(id) ? S.chapters.filter((x) => x !== id) : [...S.chapters, id]; }, 1);
 
   const words = sec("Hearing them right");
-  const hint = $(`<label class="field"><span class="lbl">Names and places to spell right</span><input class="inp sm" id="hints" type="text" maxlength="300" autocomplete="off" value="${esc(S.hints || "")}" placeholder="e.g. Onitsha, Adaeze, Nne"></label>`);
+  const hint = $(`<label class="field"><span class="lbl">Names and places to spell right</span><input class="inp sm" id="hints" type="text" maxlength="300" autocomplete="off" value="${esc(S.hints || "")}" placeholder="Names, nicknames, foods, places and dialects"></label>`);
   // The words learned so far, one chip each, so a wrong one is one tap to drop; the box underneath stays the whole list.
   const hintList = () => String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
   const chips = $(`<ul class="words" aria-label="Words it hears right"></ul>`), hin = hint.querySelector("input");

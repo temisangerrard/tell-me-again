@@ -18,6 +18,7 @@ async function createBackup() {
     const data = new Uint8Array(await c.blob.arrayBuffer()); let binary = "";
     for (let i = 0; i < data.length; i += 32768) binary += String.fromCharCode(...data.subarray(i, i + 32768));
     recordings.push({ id: c.id, q: c.q, ...(c.who ? { who: c.who } : {}), at: c.at, dur: c.dur, type: c.blob.type, size: c.blob.size, audio: btoa(binary),
+      ...(c.edition ? { edition:c.edition } : {}), ...(c.originalText !== undefined ? { originalText:c.originalText } : {}),
       ...(c.text !== undefined ? { text: c.text, tx: c.tx || "typed", txAt: c.txAt } : {}), ...(c.recordingConsent ? { recordingConsent: c.recordingConsent } : {}), ...(c.sid ? { sid: c.sid } : {}),
       ...(c.photo ? { photoType: c.photo.type || "image/jpeg", photoSize: c.photo.size, photo: await b64(c.photo) } : {}),
       ...(Array.isArray(c.art) && c.art.length ? { art: await Promise.all(c.art.map(async (a) => ({ type: a.blob.type || "image/jpeg", size: a.blob.size, data: await b64(a.blob), line: a.line || "" }))) } : {}) });
@@ -58,6 +59,8 @@ function parseBackup(text) {
     if (!Array.isArray(f.people) || f.people.length > 200) return bad();
     family.people = f.people.map((p) => object(p) && short(p.n, 40).trim() ? { n: short(p.n, 40).trim(), born: /^\d{0,4}$/.test(p.born || "") ? p.born || "" : "", ...(RELATIONS.some(([k]) => k === p.rel) ? { rel: p.rel } : {}), ...(object(p.av) ? { av: avClean(p.av) } : {}) } : null).filter(Boolean);
   }
+  if (string(f.memoirHints, 1000000)) family.memoirHints = f.memoirHints;
+  if (object(f.bookDetails)) family.bookDetails = Object.fromEntries(Object.entries(f.bookDetails).filter(([k,v]) => string(k,32) && string(v,1000000)));
   if (Array.isArray(f.stories)) family.stories = f.stories.slice(0, 2000).filter(object).map((s) => ({ id: short(s.id, 80), sid: short(s.sid, 80), who: short(s.who, 40), title: short(s.title, 80), text: short(s.text, 30000), quote: short(s.quote, 200), at: Number(s.at) || 0, made: Number(s.made) || 0, state: s.state === "edited" ? "edited" : "ai" })).filter((s) => s.sid && s.text.trim());
   if (object(f.lore) && object(f.lore.clips)) {
     family.lore = { clips: {} };
@@ -77,6 +80,19 @@ function parseBackup(text) {
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const out = { id: c.id, q: c.q, at: c.at, dur: c.dur, blob: new Blob([bytes], { type: c.type }) };
     if (c.who !== undefined) { if (!string(c.who, 80)) return bad(); out.who = c.who; } // older archives have no speaker
+    if (c.originalText !== undefined) {
+      if (!string(c.originalText, 1000000)) return bad();
+      out.originalText = c.originalText;
+    }
+    if (c.edition !== undefined) {
+      if (!object(c.edition)) return bad();
+      out.edition = { revision:Number.isSafeInteger(c.edition.revision) ? c.edition.revision : 0, include:c.edition.include !== false };
+      for (const key of ["transcript","words","theme","heading","caption","draft","basis"]) {
+        if (c.edition[key] === undefined) continue;
+        if (!string(c.edition[key], 1000000)) return bad();
+        out.edition[key] = c.edition[key];
+      }
+    }
     if (c.text !== undefined) {
       if (!string(c.text, 1000000) || !["ai", "edited", "typed"].includes(c.tx)) return bad();
       out.text = c.text; out.tx = c.tx;

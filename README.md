@@ -72,6 +72,8 @@ npx wrangler deploy
 
 ## Tasks still to do
 
+- [x] Review individual sources and compose a local A5 memoir or reviewed interview from the Book tab.
+
 Roughly in priority order.
 
 **Privacy and consent (do before real use)**

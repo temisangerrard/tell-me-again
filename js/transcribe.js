@@ -40,6 +40,6 @@ async function transcribeClip(c) {
   const q = new URLSearchParams(); if (S.lang) q.set("lang", S.lang); const nm = txNames(); // names go in a header, never the address, so they cannot end up in a URL log
   let r; try { r = await fetch("/api/transcribe?" + q, { method: "POST", headers: { "content-type": c.blob.type || "audio/webm", ...(nm ? { "x-names": encodeURIComponent(nm) } : {}) }, body: c.blob }); } catch { throw new Error("Couldn't reach the speech service. Check your connection and try again."); }
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't turn that into text. Please try again.");
-  c.text = j.text || ""; c.tx = "ai"; c.txAt = Date.now(); await saveClip(c);
+  c.originalText ??= c.text ?? j.text ?? ""; c.text = j.text || ""; c.tx = "ai"; c.txAt = Date.now(); await saveClip(c);
   if (loreOn()) extractLore(c).catch(() => {}); // lore is a bonus; a failure here never loses the words
 }
