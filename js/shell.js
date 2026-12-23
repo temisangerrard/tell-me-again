@@ -8,7 +8,8 @@ const applyColor = () => { const r = document.documentElement.style; r.setProper
 /* ---------- themes ---------- */
 const THEMES = [["white", "Clean white", "Bright and quiet"], ["warm", "Warm", "Soft cream"], ["night", "Night", "Easy on the eyes"]];
 const THEME_BG = { white: "#fcfcfa", warm: "#fbf5ec", night: "#0b0b0c" };
-const getTheme = () => { const t = lsGet("sitting-theme"); return THEMES.some(([k]) => k === t) ? t : "white"; };
+const phoneDark = () => !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+const getTheme = () => { const t = lsGet("sitting-theme"); return THEMES.some(([k]) => k === t) ? t : phoneDark() ? "night" : "white"; }; // follows the phone unless one was chosen before
 function applyTheme(t = getTheme()) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = THEME_BG[t]; }
 // Text size: scales everything set in rem, which is the app's text.
 const TEXT_SIZES = [["m", "Standard", "100%"], ["l", "Large", "115%"], ["xl", "Largest", "130%"]];

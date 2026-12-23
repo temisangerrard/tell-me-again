@@ -40,7 +40,7 @@ test("signing out from the Family tab lands on the landing page, and Open my fam
   assert.equal(w.eval("S.step"), 7, "the family was never touched");
 }));
 
-test("wrap-up: what I heard and the tell-them nudge are kept with the sitting, shown on the person's page, and survive a backup", () => withApp(async (w, d) => {
+test("wrap-up: what I heard and the tell-them nudge are kept with the sitting and survive a backup", () => withApp(async (w, d) => {
   w.eval(`S.step = 7; S.name = "Etim"; S.seats = ["You", "Papa Etim"]; S.elder = { name: "Papa Etim", born: "1950" }; S.people = [{ n: "Papa Etim", born: "1950" }]; S.sittings = [];`);
   let after = 0; w.eval("wrapUp")(() => { after++; });
   const sheetEl = d.querySelector(".sheet, [role=dialog]") || d.body;
@@ -49,8 +49,6 @@ test("wrap-up: what I heard and the tell-them nudge are kept with the sitting, s
   hd.value = "He walked to school barefoot."; hd.dispatchEvent(new w.Event("input", { bubbles: true })); assert.ok(!send.disabled);
   d.querySelector("#tl").checked = true; d.querySelector(".thumb").click(); d.querySelector("#sv").click();
   const s = w.eval("S.sittings")[0]; assert.equal(s.p, "Papa Etim"); assert.equal(s.heard, "He walked to school barefoot."); assert.equal(s.told, true); assert.equal(after, 1);
-  const box = d.createElement("div"); d.body.append(box); w.eval("renderPerson").call(w, box, "Papa Etim");
-  assert.match(box.textContent, /What you heard/); assert.match(box.textContent, /barefoot/);
   const text = w.eval(`JSON.stringify({ app: "Tell Me Again", version: 1, exportedAt: "x", family: structuredClone(S), theme: "white", recordings: [] })`);
   assert.equal(w.eval(`parseBackup(${JSON.stringify(text)})`).family.sittings[0].heard, "He walked to school barefoot.");
   const bad = JSON.parse(text); bad.family.sittings[0].heard = 7;

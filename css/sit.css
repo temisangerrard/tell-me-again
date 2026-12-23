@@ -197,3 +197,8 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .namecheck li { display:grid; gap:6px; padding-bottom:14px; border-bottom:1px solid var(--line); }
 .namecheck .k { display:block; font:700 .72rem var(--display); letter-spacing:.14em; text-transform:uppercase; color:var(--accent); }
 .namecheck .ctx { display:block; color:var(--muted); font:italic 1rem/1.4 Georgia,serif; } .namecheck .ctx b { color:var(--text); font-style:normal; }
+.askothers { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+.askothers span { color:var(--muted); margin-right:4px; }
+.owntell { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; margin-top:18px; }
+.storiesall { margin-top:28px; }
+.first .padd { flex-wrap:wrap; } .first .padd .rel { flex:1 1 9em; }

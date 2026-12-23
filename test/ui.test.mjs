@@ -6,8 +6,8 @@ test("landing initialises every control without an exception", () => {
   const a = app();
   try {
     assert.equal(a.error, undefined);
-    a.w.document.querySelector("#th").click();
-    assert.ok(a.w.document.querySelector('[role="dialog"]'));
+    a.w.document.querySelector("#go").click();
+    assert.ok(a.w.document.querySelector(".ob, #app:not(.landing)"), "Start opens sign-up");
   } finally { a.close(); }
 });
 

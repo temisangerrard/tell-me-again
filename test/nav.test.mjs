@@ -21,17 +21,11 @@ test("Back from a tab returns to the tab before it", () => withApp(async (w, d) 
   await back(w); assert.equal(d.querySelector('[data-t="sit"]').getAttribute("aria-selected"), "true");
 }));
 
-test("Back from a person's page returns to the family", () => withApp(async (w, d) => {
-  family(w);
-  d.querySelector(".sitopen").click(); assert.match(d.querySelector("#sit").textContent, /Mum/); assert.ok(d.querySelector(".gback"), "on Mum's page");
-  await back(w); assert.equal(d.querySelector(".gback"), null); assert.ok(d.querySelector(".nextup"), "the family again");
-}));
-
 test("Back closes an open sheet first and stays on the same screen", () => withApp(async (w, d) => {
-  family(w); d.querySelector('[data-t="family"]').click(); d.querySelector('[data-t="make"]').click();
-  d.querySelector("#make .cta").click(); assert.ok(d.querySelector(".sheetback"), "sheet open");
+  family(w); d.querySelector('[data-t="make"]').click(); d.querySelector('[data-t="family"]').click();
+  [...d.querySelectorAll("#family button")].find((b) => /privacy notice/.test(b.textContent)).click(); assert.ok(d.querySelector(".sheetback"), "sheet open");
   await back(w); assert.equal(d.querySelector(".sheetback"), null, "sheet closed");
-  assert.equal(d.querySelector('[data-t="make"]').getAttribute("aria-selected"), "true", "still on Make");
+  assert.equal(d.querySelector('[data-t="family"]').getAttribute("aria-selected"), "true", "still on Family");
 }));
 
 test("Back from a sitting returns to the Sit home", () => withApp(async (w, d) => {

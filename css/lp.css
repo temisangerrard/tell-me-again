@@ -1,0 +1,30 @@
+/* Landing page below the hero: plain white, big type, and the magazine pages doing the selling. */
+.lp section { padding: clamp(56px, 9vw, 104px) 0; }
+.lp section + section { border-top: 1px solid var(--line); }
+.lp .in { display: grid; gap: 22px; }
+.lp h2 { font: 800 clamp(2rem, 6vw, 3.4rem)/1.02 var(--display); letter-spacing: -.02em; margin: 0; max-width: 18ch; text-wrap: balance; }
+.lp p { font-size: clamp(1.02rem, 2.2vw, 1.15rem); line-height: 1.5; max-width: 52ch; margin: 0; color: var(--muted); }
+.lp-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); counter-reset: s; }
+.lp-steps li { counter-increment: s; border-top: 3px solid var(--text); padding-top: 18px; }
+.lp-steps li::before { content: counter(s); display: block; font: 800 2.4rem/1 var(--display); color: var(--accent); margin-bottom: 10px; }
+.lp-steps b { display: block; font: 700 1.25rem/1.25 var(--display); margin-bottom: 8px; }
+.mag-strip { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px 4px 22px; margin: 8px -4px 0; scrollbar-width: thin; }
+.mag-strip figure { flex: 0 0 min(72vw, 300px); margin: 0; scroll-snap-align: start; }
+.mag-strip img { width: 100%; height: auto; display: block; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.14); background: #efe9df; }
+.mag-strip figcaption { font-size: .95rem; color: var(--muted); margin-top: 12px; }
+.mag-strip:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.hero-mag .mag-strip figure { flex-basis: min(62vw, 260px); }
+.hero-mag .mag-strip figcaption { display: none; }
+.lp-private { background: #1d1d1f; color: #f4f3e8; box-shadow: 0 0 0 100vmax #1d1d1f; clip-path: inset(0 -100vmax); }
+.lp-private h2 { color: #f4f3e8; }
+.lp-private ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.lp-private li { padding: 18px 0; border-top: 1px solid rgba(244,243,232,.18); display: grid; gap: 4px; }
+.lp-private b { font: 700 1.15rem/1.3 var(--display); } .lp-private span { color: rgba(244,243,232,.72); }
+.lp-end { background: var(--accent); box-shadow: 0 0 0 100vmax var(--accent); clip-path: inset(0 -100vmax); text-align: center; }
+.lp-end .in { justify-items: center; } .lp-end h2 { color: #1d1d1f; max-width: 14ch; }
+.lp-end .cta { background: #1d1d1f; color: #fff; width: auto; padding-inline: 36px; }
+.js [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+.js [data-reveal].shown { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .js [data-reveal] { opacity: 1; transform: none; transition: none; } }
+.landing-hero > * { min-width: 0; }
+.hero-mag { min-width: 0; max-width: 100%; overflow: hidden; }

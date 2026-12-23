@@ -8,8 +8,8 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 
 test("you can tell your own story: Write saves a story under your name, with no audio", () => withApp(async (w, d) => {
   family(w);
-  const own = d.querySelector(".ownst"); assert.ok(own, "Your own stories section");
-  assert.deepEqual([...own.querySelectorAll(".sact button")].map((b) => b.textContent), ["Talk", "Write", "Add a photo"]);
+  const own = d.querySelector(".owntell"); assert.ok(own, "Tell your own");
+  assert.deepEqual([...own.querySelectorAll("button")].map((b) => b.textContent), ["Tell your own story", "Write or add a photo"]);
   own.querySelector('[data-a="write"]').click(); await tick();
   const sh = d.querySelector(".wstory"); assert.ok(sh, "write sheet open");
   sh.querySelector("#wq").value = "The day I left Lagos";
@@ -29,11 +29,6 @@ test("Next up is someone else; your own questions are ones anyone can answer", (
   assert.match(d.querySelector(".nextup b").textContent, /Mum/);
   const qs = w.eval('suggestFor("self")'); assert.ok(qs.length > 20); assert.ok(qs.every((q) => !q.for));
   assert.ok(w.eval('RELATIONS.some(([k]) => k === "self")'));
-}));
-
-test("a person's page offers Talk, Write and Add a photo", () => withApp((w, d) => {
-  family(w); d.querySelector(".sitopen").click();
-  assert.deepEqual([...d.querySelectorAll("#sit .sact button")].map((b) => b.textContent), ["Talk", "Write", "Add a photo"]);
 }));
 
 test("in a sitting, Write it instead saves the answer to the question and moves on", () => withApp(async (w, d) => {

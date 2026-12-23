@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="art/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="art/icons/apple-touch-icon.png">
-<script>try{var t=localStorage.getItem("sitting-theme");document.documentElement.dataset.theme=["white","warm","night"].includes(t)?t:"white"}catch(e){document.documentElement.dataset.theme="white"}</script>
+<script>try{var t=localStorage.getItem("sitting-theme");document.documentElement.dataset.theme=["white","warm","night"].includes(t)?t:(matchMedia("(prefers-color-scheme: dark)").matches?"night":"white")}catch(e){document.documentElement.dataset.theme="white"}</script>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/log.css">

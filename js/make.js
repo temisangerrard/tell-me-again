@@ -1,31 +1,31 @@
 "use strict";
 // Make tab: magazine, storybook, film
-const BADGES = [
-  ["First story", () => S.told >= 1], ["Five stories", () => S.told >= 5], ["Ten stories", () => S.told >= 10],
-  ["Two weeks running", () => streak() >= 2],
-  ["Half a season", () => S.sittings.length >= SEASON / 2], ["Season done", () => S.sittings.length >= SEASON]
-];
+// The Book tab: the magazine as it stands, made from real stories, and the extras made from them.
 function renderMake(box) {
-  const f = famName(S.name);
-  const kinds = {
-    magazine: { thumb: `<div class="thumb mag"><small>Issue 01</small><b>The ${esc(f)} issue</b></div>`, d: "" },
-    storybook: { thumb: `<div class="thumb book"><small>Storybook</small><b>${esc(f)} family tales</b><i></i><i></i></div>`, d: "" },
-    short: { thumb: `<div class="thumb film"><b style="margin-top:auto">The ${esc(f)} short</b></div>`, d: "" }
-  };
-  box.replaceChildren($(`<h1 class="title">Make something</h1>`));
-  const makeMagazine = $(`<button class="cta" type="button" style="margin-top:24px">Make a magazine</button>`);
-  makeMagazine.onclick = magazineSheet; box.append(makeMagazine);
-  const list = $(`<ul class="works"></ul>`);
-  MAKES.filter(([id]) => READY_MAKES.includes(id)).forEach(([id, label]) => {
-    const k = kinds[id], mine = S.makes.includes(id);
-    const li = $(`<li class="work">${k.thumb}<div><h3>${label}${mine ? `<span class="chosen">Chosen</span>` : ""}</h3><button class="btn" type="button">Preview</button></div></li>`);
-    li.querySelector("button").onclick = () => ({ magazine: previewMag, storybook: previewBook, short: previewShort })[id]();
-    list.append(li);
-  });
+  const f = famName(S.name), items = bookItems(), stories = items.filter((x) => x.sid);
+  box.replaceChildren($(`<h1 class="title">Book</h1>`));
+  if (!items.length) {
+    const e = $(`<section class="bookempty"><div class="thumb mag"><small>Issue 01</small><b>The ${esc(f || "family")} issue</b></div>
+      <h2>Your first story goes here</h2><p class="para">Ask one question and the answer becomes the first pages.</p>
+      <button class="cta" type="button">Ask a question</button></section>`);
+    e.querySelector(".cta").onclick = () => { const t = document.querySelector('[data-t="sit"]'); if (t) t.click(); };
+    box.append(e); return;
+  }
+  const lead = items.find((x) => x.art && x.art.length) || items.find((x) => x.photo) || items[0];
+  const pic = (lead.art && lead.art.length && (artOf(lead.sid)[0] || {}).url) || lead.photoUrl || ""; // the object URL lives on the clip that holds the photo, not on the Blob
+  const pages = 3 + items.reduce((n, x) => n + 1 + Math.ceil((x.text || "").length / 2200) + (x.art || []).length, 0);
+  const cover = $(`<section class="bookhero"><div class="bookcover">${pic ? `<img src="${esc(pic)}" alt="">` : ""}<small>Issue 01</small><b>The ${esc(f || "family")}s</b><span>${esc(lead.q || "")}</span></div>
+    <div><p class="bookfacts"><b>${items.length}</b> ${items.length === 1 ? "story" : "stories"} · about <b>${pages}</b> pages</p>
+    <button class="cta" type="button" id="mk">Make the magazine</button></div></section>`);
+  cover.querySelector("#mk").onclick = magazineSheet; box.append(cover);
+  const list = $(`<section><h2 class="sec">In the book</h2><ul class="booklist"></ul></section>`);
+  items.slice().reverse().forEach((x) => list.querySelector("ul").append($(`<li><b>${esc(x.q || "A story")}</b><span>${esc(x.who || "")}${x.who ? " · " : ""}${new Date(x.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></li>`)));
   box.append(list);
-  const hit = BADGES.filter(([, ok]) => ok()).length;
-  box.append($(`<h2 class="sec">Milestones <span class="cnt">${hit} of ${BADGES.length}</span></h2>`),
-    $(`<ul class="miles">${BADGES.map(([n, ok]) => `<li class="${ok() ? "on" : ""}">${esc(n)}<span style="position:absolute;left:-9999px">${ok() ? ", done" : ", not yet"}</span></li>`).join("")}</ul>`));
+  if (stories.length && canFilm) {
+    const ex = $(`<section><h2 class="sec">Extras</h2><div class="extra"><div><b>A story film</b><span>Their voice over the pictures, made on this phone.</span></div><select class="inp sm" aria-label="Story for the film">${stories.slice().reverse().map((x) => `<option value="${esc(x.sid)}">${esc(x.q || "A story")}</option>`).join("")}</select><button class="btn" type="button">Make the film</button></div></section>`);
+    ex.querySelector("button").onclick = () => filmSheet(ex.querySelector("select").value);
+    box.append(ex);
+  }
 }
 const closeBtn = (close) => { const b = $(`<button class="btn" type="button" style="width:100%;margin-top:16px">Close</button>`); b.onclick = close; return b; };
 /* ---------- A publication made from the family's selected words ---------- */
@@ -38,9 +38,9 @@ const quoteIn = (q, text) => { const flat = (x) => String(x || "").replace(/[“
 function bookItems() {
   const done = storiesOf().filter((s) => s.text && s.text.trim() && interviewClips(s.sid).length), inStory = new Set(done.map((s) => s.sid));
   const st = done.map((s) => { const parts = interviewClips(s.sid), host = parts[0] || {};
-    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: quoteIn(s.quote, s.text), at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, art: host.art || [], voiced: true,
+    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: quoteIn(s.quote, s.text), at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, photoUrl: (parts.find((c) => c.photo) || {})._photoUrl || "", art: host.art || [], voiced: true,
       qa: parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() })) }; });
-  const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, art: [], qa: [], voiced: hasAudio(c) }));
+  const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, photoUrl: c._photoUrl || "", art: [], qa: [], voiced: hasAudio(c) }));
   return [...st, ...loose].sort((a, b) => a.at - b.at);
 }
 const dataUrl = (blob) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(blob); });
@@ -160,55 +160,3 @@ function magazineSheet() {
     } catch (e) { body.querySelector(".err").textContent = e.message; }
   };
 }
-
-async function previewMag() {
-  const body = $(`<div><h2>Cover preview</h2><canvas class="cvs" role="img" aria-label="Magazine cover preview"></canvas>
-    <button class="cta" type="button" id="dl" style="margin-top:16px">Save the cover</button></div>`);
-  const close = sheet("Magazine cover preview", body); body.append(closeBtn(close));
-  const cv = body.querySelector("canvas"), W = 800, H = 1060, ctx = cv.getContext("2d"), f = famName(S.name).toUpperCase();
-  cv.width = W; cv.height = H;
-  try { await Promise.all([document.fonts.load('800 100px "Barlow Condensed"'), document.fonts.load("600 30px Inter")]); } catch {}
-  ctx.fillStyle = S.color; ctx.fillRect(0, 0, W, H);
-  const ink = onAccent(S.color); // dark text on light covers, white on dark ones
-  ctx.globalAlpha = .13; ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(W - 40, 150, 290, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-  ctx.fillStyle = ink; ctx.textBaseline = "alphabetic";
-  ctx.font = '700 26px -apple-system, Inter, sans-serif'; ctx.fillText("ISSUE 01  ·  SEASON ONE", 60, 86);
-  ctx.font = '800 120px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.fillText("THE", 56, 250);
-  let fs = 330; ctx.font = `800 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`;
-  while (ctx.measureText(f).width > W - 110 && fs > 70) { fs -= 6; ctx.font = `800 ${fs}px "Barlow Condensed", "Arial Narrow", sans-serif`; }
-  ctx.fillText(f, 52, 250 + fs * .82);
-  ctx.font = '800 120px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.fillText("ISSUE", 56, 250 + fs * .82 + 120);
-  const topics = S.chapters.map((id) => (CHAPTERS.find((c) => c.id === id) || {}).label).filter(Boolean).slice(0, 4);
-  ctx.font = '600 34px -apple-system, Inter, sans-serif'; topics.forEach((t, i) => ctx.fillText("— " + t, 60, H - 330 + i * 52));
-  const spoken = (clips.find((c) => c.text && c.text.trim()) || {}).text, firstLine = spoken ? (spoken.trim().match(/^.{20,110}?[.!?](\s|$)/) || [spoken.trim().slice(0, 100)])[0].trim() : "";
-  const pull = S.saying || firstLine;
-  if (pull) { ctx.font = 'italic 500 30px -apple-system, Inter, sans-serif'; const q = "“" + pull + "”"; let line = "", y = H - 110, lines = [];
-    q.split(" ").forEach((w) => { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > W - 120 && line) { lines.push(line); line = w; } else line = t; }); lines.push(line);
-    lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, 60, y - (Math.min(lines.length, 2) - 1 - i) * -40 - 40)); }
-  ctx.font = '700 22px -apple-system, Inter, sans-serif'; ctx.fillText("TELL ME AGAIN", 60, H - 40);
-  body.querySelector("#dl").onclick = () => cv.toBlob((bl) => { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = `${famName(S.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") || "family"}-issue-01.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); });
-}
-function previewBook() {
-  const f = famName(S.name), told = S.asked.slice(0, 5), pages = [{ cover: true }];
-  const words = clips.filter((c) => c.text && c.text.trim()).slice().reverse().slice(0, 8); // their actual words, oldest first
-  if (words.length) words.forEach((c) => pages.push({ q: c.q, a: c.text.trim() }));
-  else (told.length ? told : QUESTIONS.filter((q) => S.chapters.includes(q.c)).slice(0, 3).map((q) => q.q)).forEach((q) => pages.push({ q, idea: !told.length }));
-  pages.push({ end: true });
-  const body = $(`<div><h2>Storybook preview</h2><div class="pager" tabindex="0" aria-label="Storybook pages"></div><p class="hint" id="pn" style="text-align:center;margin-top:8px" role="status"></p></div>`);
-  const pg = body.querySelector(".pager");
-  pages.forEach((p, i) => pg.append($(p.cover ? `<div class="pg cv"><small>A family storybook</small><b>${esc(f)} family tales</b><p>Told by ${esc(S.elder.name || "the family")}</p><span class="shape"></span></div>`
-    : p.end ? `<div class="pg"><small>The end</small><b>To be continued</b><p>Every sitting adds a page.</p><span class="shape"></span></div>`
-    : `<div class="pg"><small>${p.idea ? "Page idea" : "Page " + i}</small><div class="q">${esc(p.q)}</div>${p.a ? `<p class="ans">${esc(p.a)}</p>` : `<p>Their answer goes here, in their own words.</p>`}</div>`)));
-  const pn = body.querySelector("#pn"), upd = () => { const w = pg.firstChild.getBoundingClientRect().width + 12; pn.textContent = `Page ${Math.min(pages.length, Math.round(pg.scrollLeft / w) + 1)} of ${pages.length}`; };
-  pg.addEventListener("scroll", upd, { passive: true }); upd();
-  const close = sheet("Storybook preview", body); body.append(closeBtn(close));
-}
-function previewShort() {
-  const f = famName(S.name), body = $(`<div><h2>Short film preview</h2><p class="hint" style="margin-top:8px">Title sequence only</p><div id="stage"></div>
-    <button class="cta" type="button" id="rp" style="margin-top:16px">Play again</button></div>`);
-  const lines = [["sm", "A Tell Me Again film"], ["", `The ${f} family`], ["sm", "Starring"], ...S.seats.filter(Boolean).slice(0, 4).map((n) => ["", n]), ["sm", "Season one"]];
-  const play = () => { const st = body.querySelector("#stage"); const r = $(`<div class="reel" aria-label="Title sequence">${lines.map(([c, t], i) => `<div class="${c}" style="--i:${i}">${esc(t)}</div>`).join("")}</div>`); st.replaceChildren(r); };
-  body.querySelector("#rp").onclick = play; play();
-  const close = sheet("Short film preview", body); body.append(closeBtn(close));
-}
-

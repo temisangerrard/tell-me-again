@@ -37,7 +37,7 @@ test("the app shows only what it makes today, and Family has no heritage list", 
   w.eval('S.step = 7; S.name = "Ade"; render()');
   const mk = d.createElement("div"); d.body.append(mk); w.__mk = mk; w.eval("renderMake(__mk)");
   assert.doesNotMatch(mk.textContent, /Storybook|Animated short/);
-  assert.equal(mk.querySelectorAll(".works .work").length, 1, "the magazine");
+  assert.match(mk.querySelector(".bookempty").textContent, /Your first story goes here/, "an honest empty book, no preview of a magazine that isn't there");
   const fm = d.createElement("div"); d.body.append(fm); w.__fm = fm; w.eval("renderFamily(__fm)");
   assert.doesNotMatch(fm.textContent, /Heritage|Igbo|What you're making|Not listed/);
 }));

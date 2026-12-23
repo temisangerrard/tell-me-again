@@ -3,51 +3,26 @@
 /* ---------- onboarding ---------- */
 const FAQ = `<div class="faq">
       <details><summary>Who needs the app?</summary><p>Just the person holding the phone. Press record and talk, or hand it across the table.</p></details>
-      <details><summary>Where do the recordings go?</summary><p>They stay on your phone. Download a copy any time. When you ask for text, the recording goes to our speech service and the words come back.</p></details>
+      <details><summary>Where do the recordings go?</summary><p>They stay on your phone. When you say yes, the audio is turned into words and written up as a story; nothing is kept on a server. Download a copy any time.</p></details>
       <details><summary>What languages work?</summary><p>Record in any language. Text comes in English, French, Portuguese, Arabic, Yoruba, Hausa and Swahili.</p></details>
-      <details><summary>What can we make?</summary><p>A family magazine of their stories, to print or save as a PDF, plus every recording and transcript to download.</p></details>
+      <details><summary>What can we make?</summary><p>A family magazine of their stories, with paintings of the moments they describe and your own photos, to print or save as a PDF. Every recording and story downloads too.</p></details>
     </div>`;
 function welcome() {
   const el = $(`<section class="welcome">
-    <header class="wtop"><div class="mark"><img src="art/icons/mark.svg" alt="" width="34" height="34">Tell me again</div><div class="acts"><button class="themebtn" type="button" id="th"><i></i>Theme</button>${account ? `<span class="signin signed" title="Signed in">${esc(account.email)}</span><button class="signin" type="button" id="so">Sign out</button>` : `<button class="signin" type="button" id="si">Sign in</button>`}</div></header>
+    <header class="wtop"><div class="mark"><img src="art/icons/mark.svg" alt="" width="34" height="34">Tell me again</div><div class="acts">${account ? `<span class="signin signed" title="Signed in">${esc(account.email)}</span><button class="signin" type="button" id="so">Sign out</button>` : ""}</div></header>
     <div class="landing-hero">
       <div class="hero2">
         <h1>Keep the stories only <mark>your family</mark> can tell.</h1>
         <p class="sub">Ask your parents one good question at a time. Their answers become a book the whole family keeps.</p>
-        <div class="row"><button class="cta" id="go" type="button">Start your family</button><a class="textlink" href="#product-example">See an example ↓</a></div>
+        <div class="row"><button class="cta" id="go" type="button">Start your family</button><a class="textlink" href="#h-sample">See the pages ↓</a></div>
         <p class="fine">Free to start.</p>
       </div>
-      <section class="example" id="product-example" aria-label="Explore a product example">
-        <div class="example-nav" role="group" aria-label="Steps in a family story">
-          <button type="button" data-example="ask" aria-pressed="true" aria-controls="example-stage">01 Ask</button>
-          <button type="button" data-example="keep" aria-pressed="false" aria-controls="example-stage">02 Keep</button>
-          <button type="button" data-example="make" aria-pressed="false" aria-controls="example-stage">03 Make</button>
-        </div>
-        <div class="example-stage" id="example-stage"></div>
-      </section>
+      <div class="hero-mag" id="product-example">${samplePages("hero")}</div>
     </div>
     ${landingBody(FAQ)}
-    <footer class="foot"><span>Made by Settley Studio</span><button type="button" id="restore-welcome">Restore backup</button><button type="button" id="pvl">Privacy</button><a href="/building">How it was built</a><a href="mailto:${PRIVACY_MAIL}">Contact</a></footer>
+    <footer class="foot"><span>Made by Settley Studio</span><button type="button" id="restore-welcome">Restore backup</button><button type="button" id="pvl">Privacy</button><a href="mailto:${PRIVACY_MAIL}">Contact</a></footer>
   </section>`);
   host.append(el); wireLanding(el);
-  let questionIndex = 0;
-  const questions = QUESTIONS.filter(x => x.c === "food" && x.d <= 2);
-  const stage = el.querySelector("#example-stage");
-  const showExample = kind => {
-    el.querySelectorAll("[data-example]").forEach(b => b.setAttribute("aria-pressed", b.dataset.example === kind));
-    stage.dataset.kind = kind; // each step of the example has its own colour
-    if (kind === "ask") {
-      const q = questions[questionIndex % questions.length];
-      stage.innerHTML = `<span class="sample-label">Food & the table</span><h2 class="sample-question">${esc(q.q)}</h2><p class="fine">${esc(q.f[0])}</p><button class="btn" type="button">Try another question ↗</button><div class="sample-seats"><i>You</i><i>P</i></div>`;
-      stage.querySelector("button").onclick = () => { questionIndex++; showExample("ask"); };
-    } else if (kind === "keep") {
-      stage.innerHTML = `<span class="sample-label">Fictional story example</span><p class="sample-quote">“On Sundays, we all ended up in my mother's kitchen.”</p><svg class="sample-wave" viewBox="0 0 320 64" aria-hidden="true">${Array.from({length:48},(_,i) => { const h = 6 + Math.abs(Math.sin(i * 1.7) * Math.cos(i * .31)) * 48; return `<rect x="${i*6.7}" y="${32-h/2}" width="3" height="${h}" rx="1.5" fill="currentColor"/>`; }).join("")}</svg><div class="sample-transcript"><small>EXAMPLE TRANSCRIPT</small>She never wrote the recipe down. She would just say, “Come and watch.”</div>`;
-    } else {
-      stage.innerHTML = `<span class="sample-label">Fictional magazine example</span><div class="sample-spread"><div><span class="sample-label">The family table</span><h3>Sunday in her kitchen.</h3><p>Everyone had a job. Someone washed the rice. Someone set the table. And everyone waited for a taste.</p><span class="page-no">04 · A FAMILY STORY</span></div><div><p>Some things were measured by the handful. Others, by watching.</p><div class="recipe"><b>“Come and watch.”</b><p>A recipe remembered, in her own words.</p></div><span class="page-no">05 · FOOD & MEMORIES</span></div></div>`;
-    }
-  };
-  el.querySelectorAll("[data-example]").forEach(b => b.onclick = () => showExample(b.dataset.example));
-  showExample("ask");
   el.querySelector("#restore-welcome").onclick = () => { const b = $(`<div><h2>Restore backup</h2></div>`); backupControls(b, false); const close = sheet("Restore backup", b); b.append(closeBtn(close)); };
   el.querySelector("#pvl").onclick = privacySheet;
   const returning = S.step === 7; // someone with a family on this device, shown the landing after signing out
@@ -55,7 +30,6 @@ function welcome() {
   if (returning) { el.querySelector("#go").textContent = "Open my family"; el.querySelector("#go2").textContent = "Open my family"; }
   if (el.querySelector("#si")) el.querySelector("#si").onclick = () => authScreen("in");
   if (el.querySelector("#so")) el.querySelector("#so").onclick = async () => { if (await signOut(false)) toLanding(); else el.querySelector("#so").textContent = "Offline, try again"; };
-  el.querySelector("#th").onclick = themePicker;
 }
 
 // The signed-in account, if there is one. Everything else still works without it; the account only holds an email address for now.
@@ -187,7 +161,10 @@ function topicsStep() {
 
 function inviteStep() {
   const el = screen(6, "Whose stories do you want to keep?", "", ``, "Done");
-  peopleEditor(el.querySelector(".content"));
+  peopleEditor(el.querySelector(".content"), { born: true });
+  const town = $(`<label class="field" style="margin-top:28px"><span class="lbl">Where the family comes from</span>
+    <input class="inp sm" id="town" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="${esc(S.town)}" placeholder="e.g. ${pick(PLACE)}"></label>`);
+  el.querySelector(".content").append(town); town.querySelector("input").oninput = (e) => { S.town = e.target.value.trim(); save(); };
   el.querySelector("#n").onclick = () => { reseat(); go(7); };
 }
 

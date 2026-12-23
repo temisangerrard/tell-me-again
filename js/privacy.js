@@ -20,7 +20,7 @@ function privacySheet() {
 function askTxConsent() {
   return new Promise((res) => {
     const b = $(`<div><h2>Write up the stories?</h2>
-      <p class="para" style="margin-top:10px">The audio goes to Cloudflare's speech-to-text service and the words come back. A writing model on Cloudflare then turns the interview into one story, in their own words, and can paint pictures from it when you ask. To get names and places right, the family's names, heritage, home town and the storyteller's birth year go with them. Neither of us keeps the audio, the words or the pictures. Turn it off any time under Family. <a href="#" id="pv">Privacy</a></p>
+      <p class="para" style="margin-top:10px">Cloudflare turns the audio into words, then a writing model there makes one story and paints pictures when you ask, with the family's names, heritage, home town and birth years so names come out right. Neither of us keeps any of it, and you can turn it off under Family. <a href="#" id="pv">Privacy</a></p>
       <button class="cta" id="ok" type="button" style="margin-top:20px">Yes, write them up</button>
       <button class="btn" id="no" type="button" style="width:100%;margin-top:8px;background:transparent;color:var(--muted)">Not now</button></div>`);
     let done = false; const close = sheet("Write up the stories?", b);
