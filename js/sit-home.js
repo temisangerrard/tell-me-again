@@ -11,6 +11,31 @@ let personView = null; // whose page is open on the Sit tab, if any
 let pinnedQ = null;    // the question "Next up" suggested, asked first in the sitting it starts
 const renderSit = (box, msg) => { const r = sitting ? renderSitting(box, msg) : storyView ? renderStory(box, storyView, msg) : personView ? renderPerson(box, personView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
 
+
+// Seat the chosen people for this sitting: the first is the storyteller.
+function applySitting(names) {
+  const pr = S.people.find((x) => x.n === names[0]);
+  S.elder = { name: names[0] || "", born: (pr && pr.born) || "" }; S.seats = [meName(), names[0] || "Storyteller", ...names.slice(1, 3)]; sitting = names; save();
+}
+function chooseSitting() {
+  return new Promise((res) => {
+    let picked = sitting ? [...sitting] : [], done = false;
+    const b = $(`<div><h2>Who's joining?</h2><div class="chips plist2" role="group" aria-label="Who's joining"></div>
+      <div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name"><button class="btn" id="pa" type="button">Add</button></div>
+      <button class="cta" id="here" type="button" style="margin-top:20px">Start here</button></div>`);
+    const chips = b.querySelector(".chips"), inp = b.querySelector("input");
+    const draw = () => { chips.replaceChildren(...S.people.map((p) => { const i = picked.indexOf(p.n), c = $(`<button class="chip" type="button" aria-pressed="${i >= 0}">${esc(p.n)}${i === 0 ? " · storyteller" : ""}</button>`);
+      c.onclick = () => { picked = i >= 0 ? picked.filter((x) => x !== p.n) : [...picked, p.n].slice(0, 3); draw(); }; return c; })); };
+    const add = () => { const n = inp.value.trim(); if (!n) return; if (!S.people.some((p) => p.n.toLowerCase() === n.toLowerCase())) S.people.push({ n, born: "" }); if (picked.length < 3 && !picked.includes(n)) picked.push(n); inp.value = ""; save(); draw(); inp.focus(); };
+    b.querySelector("#pa").onclick = add; inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+    const apply = () => applySitting(picked);
+    const close = sheet("Who's joining?", b);
+    b.querySelector("#here").onclick = () => { apply(); done = true; close(); res(true); };
+    new MutationObserver((_, ob) => { if (!document.body.contains(b)) { ob.disconnect(); if (!done) res(false); } }).observe(document.body, { childList: true, subtree: true });
+    draw(); inp.focus();
+  });
+}
+
 // Begin a sitting with these people (the first is the storyteller), or ask who when none are given.
 async function beginSitting(box, names, question) {
   if (names) applySitting(names); else await chooseSitting();
@@ -104,7 +129,6 @@ function renderSitHome(box, msg) {
   const act = $(`<section><h2 class="sec">Activity</h2>${feed.length ? `<ul class="feed"></ul>` : `<p class="hint">Nothing yet. Start a sitting to record the first story.</p>`}</section>`);
   feed.forEach((x) => act.querySelector(".feed").append($(`<li><b>${esc(x.title)}</b><span>${esc(x.sub)}${x.sub ? " · " : ""}${ago(x.t)}</span></li>`)));
   box.append(act);
-  const lb = leaderboard(); if (lb) box.append(lb);
 
   const list = storyList(box); // the library: one story per interview, plus stories typed in
   if (list) { const sec = $(`<section><h2 class="sec">Stories <span class="cnt">${storyItems().length}</span></h2></section>`); sec.append(list); box.append(sec); }

@@ -73,17 +73,6 @@ test("who spoke survives a backup and restore; old archives without it still loa
   await a.close();
 });
 
-test("the Back button returns after a call ends", async () => {
-  const a = app(); await a.ready; const { w } = a;
-  w.eval('S.people = [{ n: "Ese", born: "" }]; sitting = ["Ese"]; clips = []');
-  const box = w.document.createElement("div"); w.document.body.append(box); w.__box = box;
-  w.eval('activeCall = { mode: () => "live", live: () => false, recording: () => false, setQuestion() {} }; renderSitting(__box)');
-  assert.equal(box.querySelector(".gback").hidden, true, "hidden while a call is live");
-  w.eval('activeCall = { mode: () => "idle", live: () => false, recording: () => false, setQuestion() {} }; onCallChange()');
-  assert.equal(box.querySelector(".gback").hidden, false, "back as soon as the call ends");
-  await a.close();
-});
-
 test("Next up suggests the person who most needs a story, with a question they haven't covered, and starts the sitting with it", async () => {
   const { a, w, box } = await setup();
   w.eval("renderSit(__box)");

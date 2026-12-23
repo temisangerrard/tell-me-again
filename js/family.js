@@ -51,8 +51,7 @@ function renderFamily(box) {
 
   const season = sec("This season");
   const st = streak();
-  season.append($(`<ul class="facts"><li><span>Sittings done</span><b>${S.sittings.length} of ${SEASON}</b></li><li><span>Weeks running</span><b>${st}</b></li><li><span>Stories told</span><b>${S.told}</b></li><li><span>Games won</span><b>${totalWins()}</b></li></ul>`));
-  const lb = leaderboard(); if (lb) season.append(lb);
+  season.append($(`<ul class="facts"><li><span>Sittings done</span><b>${S.sittings.length} of ${SEASON}</b></li><li><span>Weeks running</span><b>${st}</b></li><li><span>Stories told</span><b>${S.told}</b></li></ul>`));
 
   const recs = sec("Recordings");
   recs.append($(`<ul class="facts"><li><span>On this device</span><b>${clips.length} · ${fmtDur(clipTotal())}</b></li></ul>`));
@@ -79,8 +78,6 @@ function renderFamily(box) {
   const look = sec("Look");
   chipGroup(look, "Theme", THEMES.map(([k, n]) => [k, n]), (id) => getTheme() === id, (id) => { lsSet("sitting-theme", id); applyTheme(id); look.querySelectorAll(".chip").forEach((c, i) => c.setAttribute("aria-pressed", THEMES[i][0] === id)); });
   chipGroup(look, "Text size", TEXT_SIZES.map(([k, n]) => [k, n]), (id) => getTextSize() === id, (id) => { lsSet("sitting-text", id); applyTextSize(id); look.querySelectorAll('[aria-label="Text size"] .chip').forEach((c, i) => c.setAttribute("aria-pressed", TEXT_SIZES[i][0] === id)); });
-  const snd = sec("Sound"); // game sounds and the buzz on your turn
-  chipGroup(snd, "Game sounds", [["on", "On"], ["off", "Off"]], (id) => (soundOn() ? "on" : "off") === id, (id) => { setSound(id === "on"); snd.querySelectorAll(".chip").forEach((c, i) => c.setAttribute("aria-pressed", ["on", "off"][i] === id)); if (id === "on") feel.yourTurn(); });
 
   const acct = sec("Account");
   if (account) {
@@ -96,7 +93,7 @@ function renderFamily(box) {
   const data = sec("Your information");
   backupControls(data);
   const del = $(`<button class="btn danger" type="button" style="margin-top:8px">Delete everything</button>`);
-  del.onclick = () => { if (confirm("Delete everything? This removes your family, your recordings and your wins from this device. It can't be undone.")) wipeAll(); };
+  del.onclick = () => { if (confirm("Delete everything? This removes your family and your recordings from this device. It can't be undone.")) wipeAll(); };
   const pv = $(`<button class="btn" type="button" style="margin-top:8px">Read the privacy notice</button>`); pv.onclick = privacySheet;
   data.append(pv, $(`<br>`), del);
 

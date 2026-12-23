@@ -107,14 +107,13 @@ function parseBackup(text) {
 }
 async function restoreBackup(backup) {
   if (restoring || live || activeVoiceRecording || txBusy.size) throw new Error("Finish recording or transcription before restoring a backup.");
-  if (currentRoom) throw new Error("Leave the online room before restoring a backup.");
   restoring = true;
-  const keys = [KEY, "sitting-theme", "sitting-name", "sitting-room"], previous = new Map();
+  const keys = [KEY, "sitting-theme", "sitting-name"], previous = new Map();
   try {
     await flushClipEdits();
     for (const k of keys) previous.set(k, localStorage.getItem(k));
     localStorage.setItem(KEY, JSON.stringify(backup.family)); localStorage.setItem("sitting-theme", backup.theme);
-    localStorage.setItem("sitting-name", backup.family.me.name); localStorage.removeItem("sitting-room");
+    localStorage.setItem("sitting-name", backup.family.me.name);
     await idbDo("readwrite", st => { st.clear(); for (const c of backup.recordings) st.put(c); });
   } catch (e) {
     for (const [k, v] of previous) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} }
@@ -122,7 +121,7 @@ async function restoreBackup(backup) {
   } finally { restoring = false; }
   clips.forEach(dropUrls);
   clips = backup.recordings.map(withUrls).sort((a,b) => b.at-a.at);
-  S = backup.family; game = null; ayo = null; whot = null; lastGame = null;
+  S = backup.family;
   render();
 }
 function backupControls(parent, allowDownload = true) {

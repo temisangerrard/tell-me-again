@@ -2,8 +2,8 @@
 // Make tab: magazine, storybook, film
 const BADGES = [
   ["First story", () => S.told >= 1], ["Five stories", () => S.told >= 5], ["Ten stories", () => S.told >= 10],
-  ["Full table", () => S.seats.length >= 4], ["First win", () => totalWins() >= 1], ["Two weeks running", () => streak() >= 2],
-  ["Half a season", () => S.sittings.length >= SEASON / 2], ["Season done", () => S.sittings.length >= SEASON], ["Games night", () => totalWins() >= 5]
+  ["Two weeks running", () => streak() >= 2],
+  ["Half a season", () => S.sittings.length >= SEASON / 2], ["Season done", () => S.sittings.length >= SEASON]
 ];
 function renderMake(box) {
   const f = famName(S.name);

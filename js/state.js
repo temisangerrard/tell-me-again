@@ -2,6 +2,10 @@
 // State, storage, helpers
 /* ---------- state ---------- */
 const KEY = "sitting-v2";
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const ssGet = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
 const COLORS = [["#e26b3f","Terracotta"],["#f0b232","Honey"],["#6db56d","Leaf"],["#2fa8a0","Teal"],["#5aa9e6","Sky"],["#7c5ad6","Violet"],["#e5588a","Rose"],["#5b3a66","Plum"]];
 const OLD_COLORS = { "#ff5b2e": "#e26b3f", "#ffc62e": "#f0b232", "#b6f23a": "#6db56d", "#2ee6a6": "#2fa8a0", "#4cc3ff": "#5aa9e6", "#8b6bff": "#7c5ad6", "#ff4d8d": "#e5588a", "#f4f3e8": "#5b3a66" }; // earlier palette, mapped across
 const lum = (hex) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
@@ -48,8 +52,6 @@ function streak() { // consecutive weeks (ending this week or last) with at leas
   if (!wk.has(w)) w = weekKey(w - 1);
   while (wk.has(w)) { n++; w = weekKey(w - 1); } return n;
 }
-const totalWins = () => S.wins.reduce((a, w) => a + w.c, 0);
-function recordWin(name) { const r = S.wins.find((w) => w.n === name); if (r) r.c++; else S.wins.push({ n: name, c: 1 }); save(); }
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function sheet(title, body) { // bottom sheet: Esc / backdrop / Close button dismiss; focus is trapped and restored
   const prev = document.activeElement;
