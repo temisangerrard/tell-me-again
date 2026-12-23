@@ -26,27 +26,27 @@ async function memoirBook(groups, m, qa) {
   const contents = groups.length < 2 ? "" : '<nav><h2>Contents</h2><ol>'+groups.map((g,i) => '<li><a href="#c'+i+'">'+esc(g.title)+'</a></li>').join("")+'</ol></nav>';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(m.Title)}</title><style>
-@page{background:#fffaf0;size:A5 portrait;margin:19mm 17mm 20mm;@bottom-center{content:counter(page);font:9pt Georgia;color:#795444}}
+@page{background:#ffffff;size:A5 portrait;margin:19mm 17mm 20mm;@bottom-center{content:counter(page);font:9pt Georgia;color:#444444}}
 @page:first{@bottom-center{content:none}}
 *{box-sizing:border-box}
-body{background:#fffaf0;color:#30291f;font:11.5pt/1.44 Georgia,"Times New Roman",serif;overflow-wrap:anywhere;margin:auto;max-width:114mm}
-header{text-align:center;break-after:page;border-block:1.5pt solid #8b523b;padding:9mm 0}
-small,footer{display:block;font:9pt/1.6 system-ui;letter-spacing:.13em;text-transform:uppercase;color:#83462e}
+body{background:#ffffff;color:#191919;font:11.5pt/1.44 Georgia,"Times New Roman",serif;overflow-wrap:anywhere;margin:auto;max-width:114mm}
+header{text-align:center;break-after:page;border-block:1.5pt solid #222222;padding:9mm 0}
+small,footer{display:block;font:9pt/1.6 system-ui;letter-spacing:.13em;text-transform:uppercase;color:#383838}
 h1,h2,h3,small{break-after:avoid;font-weight:normal}
 h1{font-size:2.6em;letter-spacing:-.035em;line-height:1.04;margin:12mm 0 6mm;text-wrap:balance}
 header.plain h1{margin:36mm 0 16mm}
 header.plain{min-height:155mm}
-header.plain:after{content:"✦";display:block;color:#83462e;margin:10mm auto;font-size:18pt}
-h2{font-size:1.9em;line-height:1.12;margin:3mm 0 6mm;color:#703f2b}
+header.plain:after{content:"✦";display:block;color:#383838;margin:10mm auto;font-size:18pt}
+h2{font-size:1.9em;line-height:1.12;margin:3mm 0 6mm;color:#111111}
 h3{font-style:italic;font-size:1.1em}
 p{widows:3;orphans:3;margin:0;white-space:pre-wrap}
 article p+p{text-indent:1.4em}
 section{break-after:${contents ? 'page' : 'auto'};text-align:center;padding-top:8mm}
 nav{text-align:left;margin:12mm 0}
-li{padding:2mm;border-bottom:1px solid #dfceba;break-inside:avoid}
+li{padding:2mm;border-bottom:1px solid #dddddd;break-inside:avoid}
 a{color:inherit;text-decoration:none}
 article,aside{margin-top:8mm}
-blockquote{margin:7mm 5mm;color:#80452c;font:italic 1.25em/1.4 Georgia,serif}
+blockquote{margin:7mm 5mm;color:#222222;font:italic 1.25em/1.4 Georgia,serif}
 figure{break-inside:avoid;margin:7mm 0;text-align:center}
 img{display:block;max-width:100%;max-height:108mm;margin:auto;object-fit:contain}
 header img{max-height:72mm;margin:6mm auto}

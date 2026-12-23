@@ -70,6 +70,7 @@ const answers = [
     return b.recordings[0].text===clips[0].text && b.recordings[0].edition.draft.includes("At four the boards") && b.recordings[16].edition.include===false;
   }),true);
   await book.setContent(html);
+  assert.ok(await book.evaluate(()=>[...document.body.querySelectorAll("*")].every(el=>new Set(getComputedStyle(el).color.match(/\d+/g).slice(0,3)).size===1)), "Neutral memoir typography");
   await book.screenshot({path:out("after.png")});
   await book.pdf({path:out("memoir.pdf"),printBackground:true,preferCSSPageSize:true});
   const pages=execFileSync("pdftotext",[out("memoir.pdf"),"-"]).toString().trim().split("\f");
