@@ -30,6 +30,7 @@ function home() {
     tabs.forEach((x) => { x.setAttribute("aria-selected", x === t); x.tabIndex = x === t ? 0 : -1; });
     TABS.forEach(([id]) => el.querySelector("#" + id).hidden = id !== t.dataset.t);
     tabNow = t.dataset.t;
+    if (voiceNow) { voiceNow.pause(); voiceNow = null; } // a story's voice stops when you leave it
     draw[t.dataset.t](el.querySelector("#" + t.dataset.t)); window.scrollTo(0, 0); navMark();
     if (focus) t.focus();
   };

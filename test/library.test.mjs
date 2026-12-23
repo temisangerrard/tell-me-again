@@ -59,6 +59,16 @@ test("the story page leads with its picture, and its voice plays every answer in
   w.eval("voiceNow.onended()"); assert.equal(play.getAttribute("aria-pressed"), "false", "and stops after the last");
 }));
 
+test("a story's voice stops when you switch to another tab", () => withApp((w, d) => {
+  family(w);
+  w.eval(`globalThis.__paused = 0; globalThis.Audio = class { constructor() { this.src = ""; } play() { return Promise.resolve(); } pause() { __paused++; } };
+    storyView = "iv-1"; renderSit(document.getElementById("sit"))`);
+  d.getElementById("sit").querySelector(".stplay").click();
+  assert.ok(w.eval("voiceNow"), "playing");
+  d.querySelector('[data-t="make"]').click();
+  assert.equal(w.eval("__paused"), 1, "paused on leaving"); assert.equal(w.eval("voiceNow"), null);
+}));
+
 test("with a story made, one Ask button sits above the tabs and + holds the other ways in", () => withApp((w, d) => {
   family(w); const sit = d.getElementById("sit");
   assert.equal(sit.querySelector(".nextup"), null); assert.equal(sit.querySelector(".owntell"), null);
