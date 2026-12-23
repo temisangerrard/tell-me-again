@@ -93,3 +93,18 @@ body.lock { overflow:hidden; }
 .booklist span { color:var(--muted); font-size:.92rem; }
 .extra { display:grid; gap:10px; padding:16px; border-radius:16px; background:var(--surface2); }
 .extra b { display:block; } .extra span { color:var(--muted); font-size:.92rem; }
+/* Book templates: small covers to choose from */
+.tpls { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:10px; }
+.tpl { display:grid; gap:8px; padding:0; border:0; background:none; color:var(--text); font:600 13px/1.2 var(--font,inherit); cursor:pointer; text-align:center; }
+.tpl .mini { position:relative; display:flex; flex-direction:column; gap:7%; padding:10% 9%; aspect-ratio:4/5; border-radius:6px; overflow:hidden; text-align:left; box-shadow:0 0 0 1px var(--line); transition:box-shadow var(--t-mid) var(--ease-out); }
+.tpl .mini i { flex:1; display:block; background:linear-gradient(165deg,#b9c7d3,#5f7182); }
+.tpl .mini.grey i { background:linear-gradient(165deg,#c4c4c4,#4a4a4a); }
+.tpl .mini.bleed i { position:absolute; inset:0; z-index:0; }
+.tpl .mini.bleed::after { content:""; position:absolute; inset:45% 0 0; background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0)); }
+.tpl .mini.bleed b { flex:1; }
+.tpl .mini.centre { text-align:center; }
+.tpl .mini b, .tpl .mini em { position:relative; z-index:1; }
+.tpl .mini b { font-size:11px; font-weight:800; line-height:1; letter-spacing:-.01em; }
+.tpl .mini em { font-size:7px; white-space:nowrap; overflow:hidden; font-style:normal; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.tpl[aria-pressed=true] .mini { box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text); }
+@media (max-width:420px) { .tpls { grid-template-columns:repeat(3,1fr); } }

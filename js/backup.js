@@ -39,6 +39,9 @@ function parseBackup(text) {
   for (const key of ["name", "saying", "color", "town", "lang", "hints"]) {
     if (!string(f[key], 1000)) return bad(); family[key] = f[key];
   }
+  // the picture style and book template; older backups have neither, and anything unknown is left at the default
+  if (typeof f.artStyle === "string" && PIC_STYLES.some(([k]) => k === f.artStyle)) family.artStyle = f.artStyle;
+  if (typeof f.bookTpl === "string" && (f.bookTpl === "magazine" || Object.hasOwn(BOOK_LOOKS, f.bookTpl))) family.bookTpl = f.bookTpl;
   if (!/^#[0-9a-f]{6}$/i.test(f.color) || !strings(f.seats, 4, 120) || !strings(f.heritage, 100, 120) || !strings(f.asked, 10000, 4000) || !strings(f.chapters, 20, 30) || !strings(f.makes, 10, 30)) return bad();
   if (!f.chapters.every(k => CHAPTERS.some(c => c.id === k)) || !f.makes.every(k => MAKES.some(([id]) => id === k))) return bad();
   if (!Number.isInteger(f.told) || !number(f.told, 10000000) || !Number.isInteger(f.step) || !number(f.step, 7)) return bad();

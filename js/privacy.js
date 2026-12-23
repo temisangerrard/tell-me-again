@@ -32,6 +32,27 @@ function askTxConsent() {
   });
 }
 
+// One sheet before recording, only when something is still to be agreed: that the people being recorded are old enough
+// (remembered per storyteller), and, the first time, whether the story may be written up. Both choices are one tap.
+function beforeRecording(who, solo) {
+  const needAge = !(S.okAge || []).includes(who), needWrite = !(S.consent.transcribe && rootsOk()) && !S.consent.askedAtRec;
+  if (!needAge && !needWrite) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const body = $(`<div><h2>Before you record</h2><p class="para" style="margin:12px 0">${solo ? "Your voice will be saved on this phone." : "Ask everyone here first. Their voices will be saved on this phone."}</p>
+      ${needAge ? `<label style="display:flex;gap:12px;align-items:flex-start;margin:16px 0"><input type="checkbox" id="brage" style="margin-top:5px"><span>${solo ? "I'm 16 or older." : "Everyone being recorded is 16 or older, or has a parent or guardian here who agrees."}</span></label>` : ""}
+      ${needWrite ? `<p class="para" style="margin:12px 0">To write a story, we send the recording to Cloudflare, the company that runs our servers. The family's names, heritage, home town and birth years go with it, so names come out right. Neither we nor Cloudflare keep any of it. <a href="#" id="brpv">Privacy</a></p>` : ""}
+      <button class="cta" id="brgo" type="button"${needAge ? " disabled" : ""}>${needWrite ? "Record and write it up" : "Start recording"}</button>
+      ${needWrite ? `<button class="btn" id="bronly" type="button" style="width:100%;margin-top:10px"${needAge ? " disabled" : ""}>Record only</button>` : ""}</div>`);
+    let settled = false; const close = sheet("Before you record", body);
+    const done = (v) => { if (settled) return; settled = true; close(); resolve(v); };
+    const ok = (write) => { if (needAge) { (S.okAge ||= []).push(who); } if (needWrite) { S.consent.askedAtRec = true; if (write) { grantConsent("transcribe"); grantConsent("write"); } } save(); done(true); };
+    const age = body.querySelector("#brage"); if (age) age.onchange = () => body.querySelectorAll("#brgo, #bronly").forEach((b) => b.disabled = !age.checked);
+    body.querySelector("#brgo").onclick = () => ok(true); const only = body.querySelector("#bronly"); if (only) only.onclick = () => ok(false);
+    const pv = body.querySelector("#brpv"); if (pv) pv.onclick = (e) => { e.preventDefault(); privacySheet(); };
+    const ob = new MutationObserver(() => { if (!body.isConnected) { ob.disconnect(); done(false); } }); ob.observe(document.body, { childList: true, subtree: true });
+  });
+}
+
 // Recording permission belongs to the person speaking, separately from transcription permission.
 function recordingPermission(consequence, solo) {
   return new Promise(resolve => {

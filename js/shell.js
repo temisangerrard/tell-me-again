@@ -3,7 +3,7 @@
 /* ---------- shell ---------- */
 const app = document.getElementById("app");
 let host;
-const applyColor = () => { const r = document.documentElement.style; r.setProperty("--accent", S.color); r.setProperty("--on-accent", onAccent(S.color)); };
+const applyColor = () => { const r = document.documentElement.style, c = getTheme() === "night" && lum(S.color) < .05 ? "#f4f3e8" : S.color; r.setProperty("--accent", c); r.setProperty("--on-accent", onAccent(c)); }; // a black accent turns light at night
 
 /* ---------- themes ---------- */
 const THEMES = [["white", "Clean white", "Bright and quiet"], ["warm", "Warm", "Soft cream"], ["night", "Night", "Easy on the eyes"]];
@@ -11,6 +11,12 @@ const THEME_BG = { white: "#fcfcfa", warm: "#fbf5ec", night: "#0b0b0c" };
 const phoneDark = () => !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
 const getTheme = () => { const t = lsGet("sitting-theme"); return THEMES.some(([k]) => k === t) ? t : phoneDark() ? "night" : "white"; }; // follows the phone unless one was chosen before
 function applyTheme(t = getTheme()) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = THEME_BG[t]; }
+// Looks: a background and an accent chosen together, for people who'd rather not pick each. The accent also colours the book.
+const LOOKS = [["bright", "Bright", "white", "#e26b3f"], ["plain", "Plain", "white", "#1d1d1f"], ["warm", "Warm", "warm", "#b8532f"], ["night", "Night", "night", "#f0b232"]];
+const PLAIN_INK = "#1d1d1f";
+const PIC_STYLES = [["painted", "Painted"], ["ink", "Ink and wash"], ["print", "Print"]]; // the picture styles the server knows (src/illustrate.js)
+const lookNow = () => (LOOKS.find(([, , t, c]) => t === getTheme() && c.toLowerCase() === String(S.color).toLowerCase()) || [""])[0];
+function setLook(id) { const l = LOOKS.find(([k]) => k === id); if (!l) return; lsSet("sitting-theme", l[2]); S.color = l[3]; save(); applyTheme(l[2]); applyColor(); }
 // Text size: scales everything set in rem, which is the app's text.
 const TEXT_SIZES = [["m", "Standard", "100%"], ["l", "Large", "115%"], ["xl", "Largest", "130%"]];
 // Someone telling their own stories starts on Large; anyone can change it under Family.
@@ -39,14 +45,16 @@ function render() {
   host = app;
   ({0: welcome, 1: nameStep, 2: colorStep, 3: startStep, 4: makeStep, 5: topicsStep, 6: inviteStep, 7: home, 8: whoseStep}[S.step] || welcome)();
 }
-// Sign-up is three screens: whose stories (8), the family's name (1), then who else to ask (6). Steps 2 to 5 stay only for anyone
-// part way through the old sign-up; their settings live under Family. Step numbers are saved on the device, so they don't change.
-const FLOW = [8, 1, 6];
-const flowNext = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) + 1] ?? 7) : 6;
-const flowBack = (s) => FLOW.includes(s) ? (FLOW[FLOW.indexOf(s) - 1] ?? 0) : 1;
+// Sign-up is two screens: whose stories (8), then either your own details (1, for "Mine") or who you're asking with your names
+// (6, for "Someone else's"). Steps 2 to 5 stay only for anyone part way through the old sign-up; their settings live under Family.
+// Step numbers are saved on the device, so they don't change.
+const FLOW_START = 8;
+const flowOf = () => S.mode === "self" ? [8, 1] : S.mode === "family" || S.step === 8 ? [8, 6] : [8, 1, 6];
+const flowNext = (s) => { const f = flowOf(); return f.includes(s) ? (f[f.indexOf(s) + 1] ?? 7) : 6; };
+const flowBack = (s) => { const f = flowOf(); return f.includes(s) ? (f[f.indexOf(s) - 1] ?? 0) : 1; };
 // One question per screen: back + progress on top, big headline, one pill button pinned to the bottom.
 function screen(n, title, sub, body, next = "Continue") {
-  const at = Math.max(1, FLOW.indexOf(S.step) + 1);
+  const FLOW = flowOf(), at = Math.max(1, FLOW.indexOf(S.step) + 1);
   const el = $(`<section class="screen">
     <div class="top"><button class="back" id="b" aria-label="Back" type="button">${ICON.back}</button>
       <div class="bar" role="img" aria-label="Step ${at} of ${FLOW.length}">${FLOW.map((_, i) => `<i class="${i < at ? "on" : ""}"></i>`).join("")}</div></div>

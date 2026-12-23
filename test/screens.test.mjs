@@ -36,7 +36,7 @@ test("with stories, Book shows the count and pages, the stories in it, and the m
 test("Family is one page: people, the family, words to spell right, your stories, text size; no avatars, colours, themes or games", () => withApp((w, d) => {
   w.eval('S.step = 7; S.name = "Ade"; S.people = [{ n: "Mum", born: "1955" }]; render()');
   const box = mount(w, d, "renderFamily");
-  assert.deepEqual([...box.querySelectorAll("h2.sec")].map((h) => h.textContent), ["Text size", "People", "The family", "Hearing them right", "Your stories", "About"]);
+  assert.deepEqual([...box.querySelectorAll("h2.sec")].map((h) => h.textContent), ["How it looks", "People", "The family", "Hearing them right", "Your stories", "About"]);
   assert.match(box.textContent, /Where the family comes from/);
   assert.ok(box.querySelector("#hints"), "names to spell right");
   for (const gone of [/Avatar/, /Family colour/, /This season/, /Game sounds/, /Clean white/, /Theme/]) assert.doesNotMatch(box.textContent, gone);
@@ -94,4 +94,66 @@ test("with story suggestions switched on, Stories shows the family lore and who 
   w.eval('S.consent.lore = true; S.consent.v = PRIVACY_V; S.lore = { clips: {} }');
   box = mount(w, d, "renderSitHome");
   assert.ok(box.querySelector(".lore"), "on: the lore section, with a way to read the stories");
+}));
+
+test("How it looks: four looks set the background and colour together, any colour can be picked, and the book follows", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; render()');
+  const box = mount(w, d, "renderFamily"), looks = [...box.querySelectorAll('[aria-label="Look"] .chip')];
+  assert.deepEqual(looks.map((b) => b.textContent), ["Bright", "Plain", "Warm", "Night"]);
+  looks[1].click();
+  assert.equal(d.documentElement.dataset.theme, "white"); assert.equal(w.eval("S.color"), "#1d1d1f");
+  assert.equal(looks[1].getAttribute("aria-pressed"), "true", "Plain is shown as chosen");
+  looks[3].click(); assert.equal(d.documentElement.dataset.theme, "night");
+  const sw = [...box.querySelectorAll('[aria-label="Colour"] .sw')]; assert.equal(sw.length, 9);
+  sw.find((b) => b.title === "Ink").click();
+  assert.equal(d.documentElement.style.getPropertyValue("--accent"), "#f4f3e8", "black ink turns light at night");
+  assert.equal(looks.some((b) => b.getAttribute("aria-pressed") === "true"), false, "a custom pick isn't one of the looks");
+  w.eval('clips = [{ id: "a", who: "Mum", q: "Q", at: 1, dur: 0, blob: new Blob([]), text: "Words." }]');
+  assert.match(w.eval('buildMagazine(["a"])'), /--accent:#1d1d1f/, "the book uses the chosen colour");
+}));
+
+test("the book: every story starts ticked, two styles, a made-with mark on each story, and Share falls back to a download", () => withApp(async (w, d) => {
+  w.eval('S.name = "Okafor"; clips = [{ id: "a", who: "Mum", q: "The house", at: 1, dur: 0, blob: new Blob([]), text: "Words." }, { id: "b", who: "Dad", q: "First job", at: 2, dur: 0, blob: new Blob([]), text: "More." }]');
+  const mag = w.eval('buildMagazine(["a", "b"])');
+  assert.match(mag, /<body class="tpl-editorial">/);
+  assert.equal((mag.match(/Made with Tell Me Again · tellagain\.app/g) || []).length, 4, "both stories, the contents page and the back page");
+  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "classic")'), /<body class="tpl-classic">/);
+  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "<script>")'), /<body class="tpl-editorial">/, "an unknown style falls back");
+  w.eval("magazineSheet()");
+  const sh = d.querySelector('[role="dialog"]');
+  assert.deepEqual([...sh.querySelectorAll(".mag-stories input")].map((i) => i.checked), [true, true]);
+  const chips = [...sh.querySelectorAll('[aria-label="Template"] .tpl')]; assert.deepEqual(chips.map((c) => c.querySelector("span:last-child").textContent), ["Editorial", "Classic", "Bold", "Mono", "Night"]);
+  chips[1].click(); assert.equal(w.eval("S.bookTpl"), "classic");
+  const rv = sh.querySelector("#reviewed"); rv.checked = true; rv.dispatchEvent(new w.Event("change"));
+  w.eval('globalThis.__dl = []; downloadFile = (b, n) => __dl.push(n); magazinePhotos = async () => ({}); magazineArt = async () => ({}); magazineFont = async () => ""');
+  sh.querySelector(".cta").click(); await new Promise((r) => setTimeout(r, 20));
+  const pv = [...d.querySelectorAll('[role="dialog"]')].at(-1);
+  assert.match(pv.querySelector("iframe").srcdoc, /tpl-classic/, "the preview uses the chosen style");
+  [...pv.querySelectorAll("button")].find((b) => b.textContent === "Share with the family").click(); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(JSON.parse(w.eval("JSON.stringify(__dl)")), ["Okafor-stories.html"]);
+}));
+
+test("Family picks the picture style, and new pictures ask for it", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; render()');
+  const box = mount(w, d, "renderFamily"), chips = [...box.querySelectorAll('[aria-label="Picture style"] .chip')];
+  assert.deepEqual(chips.map((c) => c.textContent), ["Painted", "Ink and wash", "Print"]);
+  assert.equal(chips[0].getAttribute("aria-pressed"), "true");
+  chips[2].click(); assert.equal(w.eval("S.artStyle"), "print");
+}));
+
+test("book templates: neutral colours, a readable accent on every paper, Mono in black and white, and old saves still work", () => withApp((w) => {
+  w.eval('S.name = "Okafor"; clips = [{ id: "a", who: "Mum", q: "The house", at: 1, dur: 0, blob: new Blob([]), text: "Words." }]');
+  const css = (t) => w.eval(`buildMagazine(["a"], {}, {}, "", "${t}")`).match(/<style>([\s\S]*?)<\/style>/)[1];
+  for (const t of ["editorial", "classic", "bold", "mono", "night"]) {
+    const c = css(t); for (const brown of ["#3a332c", "#1d1712", "#f6efe3", "#7a6a58", "#2f4a3a", "#3b3129", "rgba(20,14,9"]) assert.ok(!c.includes(brown), `${t} has no ${brown}`);
+  }
+  assert.match(w.eval('buildMagazine(["a"], {}, {}, "", "magazine")'), /tpl-editorial/, "a family that chose Magazine gets Editorial");
+  assert.match(css("mono"), /--accent:#000000/); assert.match(css("mono"), /grayscale\(1\)/);
+  for (const col of ["#f0b232", "#6dbb6a", "#4ea6e8", "#1d1d1f"]) {
+    w.eval(`S.color = "${col}"`);
+    for (const t of ["editorial", "classic", "bold", "night"]) {
+      const L = w.eval(`BOOK_LOOKS.${t}.paper`), acc = css(t).match(/--accent-text:(#[0-9a-f]{6})/)[1];
+      assert.ok(w.eval(`contrast(lum("${acc}"), lum("${L}"))`) >= 4.5, `${col} reads on ${t}`);
+    }
+  }
 }));

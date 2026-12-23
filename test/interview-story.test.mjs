@@ -290,3 +290,19 @@ test("the story screen says whose words they are, with no helper lines", () => {
   assert.doesNotMatch(s, /Check the names and places\./); assert.doesNotMatch(a, /About half a minute/);
   assert.match(s, /<span>\$\{esc\(who\)\}<\/span>/, "who told it, as a tag under the title");
 });
+
+test("after Record only, finishing an interview doesn't ask about writing it up again", () => withApp(async (w, d) => {
+  setup(w); w.eval("S.consent.transcribe = false; S.consent.write = false; S.consent.askedAtRec = true; globalThis.__calls = 0");
+  const old = w.fetch; w.fetch = async (url, o) => { if (String(url).startsWith("/api/")) w.__calls++; return old(url, o); };
+  await w.eval('afterInterview(document.getElementById("sit"), ["a1"])'); await tick();
+  assert.equal(d.querySelector('[role="dialog"]'), null, "no permission sheet"); assert.equal(w.__calls, 0, "nothing sent");
+}));
+
+test("a backup keeps the picture style and book template, and ignores ones it doesn't know", () => withApp(async (w) => {
+  setup(w); w.eval('S.artStyle = "ink"; S.bookTpl = "bold"');
+  let back = w.eval(`parseBackup(${JSON.stringify(await w.eval("createBackup()"))})`);
+  assert.equal(back.family.artStyle, "ink"); assert.equal(back.family.bookTpl, "bold");
+  w.eval('S.artStyle = "__proto__"; S.bookTpl = "<script>"');
+  back = w.eval(`parseBackup(${JSON.stringify(await w.eval("createBackup()"))})`);
+  assert.equal(back.family.artStyle, undefined); assert.equal(back.family.bookTpl, undefined);
+}));

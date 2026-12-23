@@ -166,6 +166,7 @@ async function afterInterview(box, made) {
   S.sittings.push({ d: new Date().toISOString(), r: null, t: [], ...(c.who ? { p: c.who } : {}) });
   sitting = null; pinnedQ = null; storyView = null; save();
   renderSit(box); window.scrollTo(0, 0);
-  if (!storyFor(c.sid)) writeInBackground(box, c.sid);
+  const recordOnly = S.consent.askedAtRec && !S.consent.transcribe; // they chose Record only: the story waits until they ask for it
+  if (!storyFor(c.sid) && !recordOnly) writeInBackground(box, c.sid);
   return true;
 }
