@@ -179,7 +179,7 @@
    "id": "home-1sgtqm0",
    "c": "home",
    "d": 1,
-   "q": "Walk me through the house you grew up in, room by room. Start at the front door.",
+   "q": "Walk us through the house you grew up in, room by room. Start at the front door.",
    "f": [
     "What did it smell like in there?",
     "Where did the family gather?",
@@ -215,7 +215,7 @@
    "id": "home-35b7ax",
    "c": "home",
    "d": 2,
-   "q": "Who lived in your home, or on your street? Tell me about the person you were closest to.",
+   "q": "Who lived in your home, or on your street? Tell us about the person you were closest to.",
    "f": [
     "What did they do that nobody else did?",
     "What did they say all the time?",
@@ -350,7 +350,7 @@
    "q": "What games did you play as a child, and who did you play with?",
    "f": [
     "Who always won?",
-    "What were the rules? Teach me one.",
+    "What were the rules? Teach us one.",
     "Where did you play?"
    ],
    "tip": "Ask them to explain the rules. You might find a game worth playing again."
@@ -442,7 +442,7 @@
    "id": "work-1qvnoqh",
    "c": "work",
    "d": 2,
-   "q": "Tell me about a market, shop, farm or workshop that mattered to the family.",
+   "q": "Tell us about a market, shop, farm or workshop that mattered to the family.",
    "f": [
     "What did it sound and smell like?",
     "Who worked there?",

@@ -28,4 +28,4 @@ Model/API tests use a per-test network stub. Native host snapshot tests use a se
 
 Physical-microphone behavior and device signing are not part of this Simulator review. No production deployment occurs in this PR.
 
-Final checks: 45 Swift package tests passed on macOS; 46 Swift Testing tests plus one native XCTest screen-capture case passed on the iOS 18.2 iPhone SE Simulator (47 tests total). All 143 web tests passed. The native test attached 18 screen images; the PDF inner page is rendered from the exact exported document. The Simulator run excluded the unchanged app-icon asset catalog after Apple's asset tool stalled; application code and views were compiled normally.
+Final checks: 45 Swift package tests passed on macOS; 46 Swift Testing tests plus one native XCTest screen-capture case passed on the iOS 18.2 iPhone SE Simulator (47 tests total). All 155 web tests passed after rebasing onto main. The native test attached 18 screen images; the PDF inner page is rendered from the exact exported document. The Simulator run excluded the unchanged app-icon asset catalog after Apple's asset tool stalled; application code and views were compiled normally.
