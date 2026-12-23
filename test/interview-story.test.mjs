@@ -44,18 +44,50 @@ test("the story screen shows the story, a photo, and the interview it came from;
   const sit = d.getElementById("sit");
   assert.equal(sit.querySelector(".sttitle").value, "Under the zinc");
   assert.match(sit.querySelector(".sttext").value, /pepper/);
-  assert.ok(sit.querySelector(".stphoto"), "add a photo"); assert.equal(sit.querySelectorAll(".ivlog .clips > li").length, 3, "the interview underneath");
+  assert.equal(sit.querySelector(".sthero"), null, "no picture yet, so nothing across the top");
+  assert.deepEqual([...sit.querySelectorAll(".stchips > span")].map((x) => x.textContent).slice(0, 1), ["Mum"], "who told it, under the title");
+  assert.match(sit.querySelector(".stplay").textContent, /0:44/, "the voice, all three answers");
+  sit.querySelector(".stmore").click();
+  const more = d.querySelector(".sheet"); assert.ok(more.querySelector(".stphoto"), "add a photo, behind ···");
+  assert.deepEqual([...more.querySelectorAll(".addopt")].map((b) => b.textContent), ["Make a film", "Share", "Write it again"]);
+  more.querySelector(".btn:last-child").click();
+  assert.equal(sit.querySelectorAll(".ivlog .clips > li").length, 3, "the interview underneath");
   const t = sit.querySelector(".sttext"); t.value = "I grew up in Onitsha, by the river."; t.dispatchEvent(new w.Event("input"));
   assert.equal(J(w, 'storyFor("iv-1").state'), "edited"); assert.match(J(w, 'storyFor("iv-1").text'), /river/);
 }));
 
-test("finishing an interview opens its story and starts writing it", () => withApp(async (w, d) => {
+test("finishing an interview goes back to Stories, where its row is written while you carry on", () => withApp(async (w, d) => {
   const sent = setup(w); const sit = d.getElementById("sit");
   w.eval('sitting = ["Mum"]'); await w.eval('afterInterview(document.getElementById("sit"), ["a1", "a2", "a3"])');
-  for (let i = 0; i < 20 && !sit.querySelector(".sttitle"); i++) await tick();
-  assert.equal(w.eval("sitting"), null); assert.equal(w.eval("storyView"), "iv-1");
-  assert.equal(sit.querySelector(".sttitle").value, "Under the zinc"); assert.ok(sent.some((s) => s.t === "story"));
-  assert.equal(w.eval("S.sittings.length"), 1, "the sitting is counted");
+  assert.equal(w.eval("sitting"), null); assert.equal(w.eval("storyView"), null, "no spinner page: you're back on Stories");
+  for (let i = 0; i < 20 && !sit.querySelector(".strow.busy"); i++) await tick();
+  assert.match(sit.querySelector(".strow.busy").textContent, /Writing…/, "the row says it's being written");
+  for (let i = 0; i < 50 && !w.eval('storyFor("iv-1")'); i++) await tick(); await tick();
+  const row = sit.querySelector(".strow"); assert.ok(!row.classList.contains("busy"));
+  assert.match(row.textContent, /Under the zinc/); assert.match(row.querySelector(".st1").textContent, /I grew up in Onitsha\./, "its first line");
+  assert.ok(sent.some((s) => s.t === "story")); assert.equal(w.eval("S.sittings.length"), 1, "the sitting is counted");
+  row.querySelector("button").click(); assert.equal(w.eval("storyView"), "iv-1"); assert.equal(sit.querySelector(".sttitle").value, "Under the zinc");
+}));
+
+test("when the write-up fails, the row says so and the story page offers to try again", () => withApp(async (w, d) => {
+  setup(w); const sit = d.getElementById("sit");
+  const old = w.fetch; w.fetch = async (url, o) => (url === "/api/story" ? { ok: false, status: 503, json: async () => ({ error: "The writer is busy. Try again in a minute." }) } : old(url, o));
+  await w.eval('afterInterview(document.getElementById("sit"), ["a1"])');
+  for (let i = 0; i < 50 && !sit.querySelector(".strow.failed"); i++) await tick();
+  assert.match(sit.querySelector(".strow.failed").textContent, /Couldn't write it/);
+  sit.querySelector(".strow.failed button").click();
+  assert.match(sit.querySelector(".stbody .err").textContent, /writer is busy/); assert.equal(sit.querySelector(".stbody .cta").textContent, "Try again");
+}));
+
+test("after an interview the names check opens over Stories; closing it writes from the words as heard", () => withApp(async (w, d) => {
+  const sent = setup(w); const sit = d.getElementById("sit");
+  w.fetch = ((f) => async (url, o) => { const b = o && typeof o.body === "string" ? JSON.parse(o.body) : null; if (b && b.task === "names") return { ok: true, status: 200, json: async () => ({ names: [{ heard: "Onitsha", kind: "place", guess: "Onitsha" }] }) }; return f(url, o); })(w.fetch);
+  await w.eval('afterInterview(document.getElementById("sit"), ["a1", "a2", "a3"])');
+  for (let i = 0; i < 50 && !d.querySelector(".sheet .namecheck"); i++) await tick();
+  assert.ok(d.querySelector(".sheet .namecheck"), "in a sheet"); assert.ok(sit.querySelector(".strow.busy"), "with Stories underneath");
+  d.querySelector(".sheet").dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  for (let i = 0; i < 50 && !w.eval('storyFor("iv-1")'); i++) await tick();
+  assert.ok(sent.some((s) => s.t === "story"), "the story is still written");
 }));
 
 test("stories go into backups and the magazine; the answers they came from don't print twice", () => withApp(async (w) => {
@@ -127,7 +159,7 @@ test("the film sheet picks answers up to about a minute and a half", () => withA
 test("someone who only agreed to transcription before is asked again before a story is written", () => withApp(async (w, d) => {
   setup(w); w.eval("S.consent.write = false");
   const p = w.eval("canWriteUp()"); await tick();
-  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /writing model/);
+  const dlg = d.querySelector('[role="dialog"]'); assert.ok(dlg, "the consent sheet is shown"); assert.match(dlg.textContent, /we send the recording to Cloudflare/);
   [...dlg.querySelectorAll("button")].find((b) => /write them up/.test(b.textContent)).click();
   assert.equal(await p, true); assert.equal(w.eval("S.consent.write"), true);
 }));
@@ -256,5 +288,5 @@ test("the names check skips names the family already spelled and words it is sur
 test("the story screen says whose words they are, with no helper lines", () => {
   const s = read("js/interview-story.js"), a = read("js/art.js");
   assert.doesNotMatch(s, /Check the names and places\./); assert.doesNotMatch(a, /About half a minute/);
-  assert.match(s, /esc\(who\) \+ "'s"/);
+  assert.match(s, /<span>\$\{esc\(who\)\}<\/span>/, "who told it, as a tag under the title");
 });

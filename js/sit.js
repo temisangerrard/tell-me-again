@@ -108,7 +108,7 @@ function renderSitting(box, msg) {
   const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = solo ? "Start talking" : "Start the interview";
   const back = $(`<button class="btn gback" type="button">‹ Stories</button>`);
   back.onclick = () => { if (live) return; sitting = null; pinnedQ = null; renderSit(box); };
-  box.replaceChildren(back, $(`<h1 class="title">${S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
+  box.replaceChildren(back, $(`<h1 class="title">${solo ? "Your story" : S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
   // The table: you at the bottom, the storyteller across from you, witnesses either side, the question in the middle.
   const table = $(`<div class="table" role="group" aria-label="Who is at the table"></div>`);
   const seatEls = [0, 1, 2, 3].map((i) => {
@@ -120,10 +120,10 @@ function renderSitting(box, msg) {
   const w = $(`<div class="whisper">
     ${q ? `<small>${esc(ch ? ch.label : "")}</small>` : ""}
     <div class="q">${q ? esc(q.q) : "That's every question we have for these topics. Add more topics under Family."}</div>
-    ${q && q.tip ? `<p class="tip">${esc(q.tip)}</p>` : ""}
+    ${q && q.tip && !solo ? `<p class="tip">${esc(q.tip)}</p>` : ""}
     ${q && q.photo ? `<p class="photoidea"><b>Photo to have to hand:</b> ${esc(q.photo)}</p>` : ""}
-    ${q && q.sensitive ? `<p class="warn">This one can bring up hard memories. Check they're happy to go there, and let them skip it.</p>` : ""}
-    ${q ? `<p class="hint" id="fuh">If they go quiet</p><div class="fus" role="group" aria-labelledby="fuh"></div>` : ""}
+    ${q && q.sensitive ? `<p class="warn">${solo ? "This one can bring up hard memories. Skip it if you'd rather." : "This one can bring up hard memories. Check they're happy to go there, and let them skip it."}</p>` : ""}
+    ${q ? `<p class="hint" id="fuh">${solo ? "If you get stuck" : "If they go quiet"}</p><div class="fus" role="group" aria-labelledby="fuh"></div>` : ""}
     <button class="cta" id="rec" type="button">${START}</button>
     <p class="rs" id="rs" role="status"></p>
     <div class="row2"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${q ? "" : " disabled"}>Skip this question</button></div></div>`);
@@ -144,7 +144,7 @@ function renderSitting(box, msg) {
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") { rs.textContent = "This browser can't record yet. Try the latest Chrome or Safari."; return; }
     if (restoring) return;
     rec.disabled = true;
-    const permitted = await recordingPermission(solo ? "Your voice will be saved on this device." : "Ask everyone present first. Their voices will be saved on this device.");
+    const permitted = await recordingPermission(solo ? "Your voice will be saved on this phone." : "Ask everyone present first. Their voices will be saved on this phone.", solo);
     if (!permitted || !box.isConnected || box.hidden || restoring) { rec.disabled = false; return; }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }

@@ -21,7 +21,9 @@ test("you can tell your own story: Write saves a story under your name, with no 
   const stored = await w.eval('idbDo("readonly", (st) => st.getAll())'); assert.equal(stored.length, 1); assert.equal(stored[0].text, "We took the night bus.");
   assert.equal(stored[0]._photoUrl, undefined);
   const row = d.querySelector(".stlist > li"); assert.ok(row, "story in the library");
-  assert.equal(row.querySelector("audio"), null, "a written story has no player"); assert.ok(row.querySelector(".shr"), "Share"); assert.match(row.textContent, /Written/);
+  assert.match(row.textContent, /The day I left Lagos/); assert.match(row.querySelector(".st1").textContent, /night bus/); assert.match(row.textContent, /Tolu · Written/);
+  row.querySelector("button").click(); const sh2 = d.querySelector(".sheet");
+  assert.equal(sh2.querySelector("audio"), null, "a written story has no player"); assert.ok(sh2.querySelector(".shr"), "Share, in the sheet it opens in");
 }));
 
 test("Next up is someone else; your own questions are ones anyone can answer", () => withApp((w, d) => {

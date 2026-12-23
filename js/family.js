@@ -23,6 +23,9 @@ function renderFamily(box) {
     acct.append(out, $(`<br>`), dl, note);
   }
 
+  const look = sec("Text size"); // near the top, where someone who needs it will find it
+  chipGroup(look, "Text size", TEXT_SIZES.map(([k, n]) => [k, n]), (id) => getTextSize() === id, (id) => { lsSet("sitting-text", id); applyTextSize(id); });
+
   const people = sec("People");
   field(people, "Your name", S.me.name, { max: 30, ph: "What do they call you?", on: (v) => { S.me.name = v; reseat(); lsSet("sitting-name", v); } });
   peopleEditor(people, { born: true });
@@ -35,18 +38,24 @@ function renderFamily(box) {
 
   const words = sec("Hearing them right");
   const hint = $(`<label class="field"><span class="lbl">Names and places to spell right</span><input class="inp sm" id="hints" type="text" maxlength="300" autocomplete="off" value="${esc(S.hints || "")}" placeholder="e.g. Onitsha, Adaeze, Nne"></label>`);
-  hint.querySelector("input").oninput = (e) => { S.hints = e.target.value; save(); };
-  const lang = $(`<label class="field"><span class="lbl">Language they speak</span><select class="inp sm" id="lang"></select></label>`);
+  // The words learned so far, one chip each, so a wrong one is one tap to drop; the box underneath stays the whole list.
+  const hintList = () => String(S.hints || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const chips = $(`<ul class="words" aria-label="Words it hears right"></ul>`), hin = hint.querySelector("input");
+  const drawWords = () => chips.replaceChildren(...hintList().map((x, i) => { const li = $(`<li>${esc(x)}<button type="button" aria-label="Remove ${esc(x)}">×</button></li>`);
+    li.querySelector("button").onclick = () => { S.hints = hintList().filter((_, k) => k !== i).join(", "); hin.value = S.hints; save(); drawWords(); }; return li; }));
+  hin.oninput = (e) => { S.hints = e.target.value; save(); drawWords(); };
+  drawWords();
+  const lang = $(`<label class="field"><span class="lbl">Language in the recordings</span><select class="inp sm" id="lang"></select></label>`);
   TX_LANGS.forEach(([v, l]) => lang.querySelector("select").append(new Option(l, v, false, S.lang === v)));
   lang.querySelector("select").onchange = (e) => { S.lang = e.target.value; save(); };
-  words.append(hint, lang);
+  words.append(hint, chips, lang);
   const at = $(`<div class="rule"><div class="t"><b>Turn each recording into text as it's saved</b></div><button class="tg" type="button" role="switch" aria-label="Turn each recording into text as it's saved" aria-checked="${!!(S.autoTx && S.consent.transcribe)}"><i></i></button></div>`);
   at.querySelector(".tg").onclick = async (e) => { const sw = e.currentTarget; if (!S.autoTx || !S.consent.transcribe) { if (!S.consent.transcribe && !(await askTxConsent())) return; S.autoTx = true; } else S.autoTx = false; save(); sw.setAttribute("aria-checked", !!(S.autoTx && S.consent.transcribe)); };
   const lr = $(`<div class="rule"><div class="t"><b>Suggest questions from their stories</b><span>Lists the people, places and years in each story to pick what to ask next. Only text is sent.</span></div><button class="tg" type="button" role="switch" aria-label="Suggest questions from their stories" aria-checked="${loreOn()}"><i></i></button></div>`);
   lr.querySelector(".tg").onclick = async (e) => { const sw = e.currentTarget; if (loreOn()) withdrawConsent("lore"); else if (!(await askLoreConsent())) return; save(); sw.setAttribute("aria-checked", loreOn()); };
-  words.append(at, lr);
+  const more = $(`<details class="fold"><summary>More settings</summary></details>`); more.append(at, lr); words.append(more);
   if (S.consent.transcribe) { const wd = $(`<button class="btn" type="button" style="margin-top:12px">Stop sending audio to be written up</button>`);
-    wd.onclick = () => { withdrawConsent("transcribe"); withdrawConsent("write"); S.autoTx = false; save(); renderFamily(box); }; words.append(wd); }
+    wd.onclick = () => { withdrawConsent("transcribe"); withdrawConsent("write"); S.autoTx = false; save(); renderFamily(box); }; more.append(wd); }
 
   const data = sec("Your stories");
   data.append($(`<ul class="facts"><li><span>On this phone</span><b>${storyItems().length} ${storyItems().length === 1 ? "story" : "stories"} · ${clips.length} ${clips.length === 1 ? "recording" : "recordings"} · ${fmtDur(clipTotal())}</b></li></ul>`));
@@ -55,9 +64,6 @@ function renderFamily(box) {
   const del = $(`<button class="btn danger" type="button" style="margin-top:8px">Delete everything</button>`);
   del.onclick = () => { if (confirm("Delete everything? This removes your family, stories and recordings from this phone. It can't be undone.")) wipeAll(); };
   data.append(pv, $(`<br>`), del);
-
-  const look = sec("Text size");
-  chipGroup(look, "Text size", TEXT_SIZES.map(([k, n]) => [k, n]), (id) => getTextSize() === id, (id) => { lsSet("sitting-text", id); applyTextSize(id); });
 
   const about = sec("About");
   const about_p = $(`<p class="para">Tell Me Again by Settley Studio</p>`); about.append(about_p);

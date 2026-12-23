@@ -66,8 +66,11 @@ test("whoever needs a story most is next: someone recorded yesterday comes after
   const { a, w, box } = await setup();
   w.eval(`clips = [{ id: "a", q: "Where did you grow up?", who: "Grandma Ese", at: ${Date.now() - 86400e3}, dur: 30, blob: new Blob(["x"]), url: "blob:a" }]`);
   w.eval("renderSit(__box)");
-  assert.match(box.querySelector(".nextup").textContent, /Uncle Tunde/);
-  assert.deepEqual([...box.querySelectorAll(".askothers .chip")].map((x) => x.textContent), ["Grandma Ese"]);
+  assert.match(box.querySelector(".nextslim").textContent, /Uncle Tunde/, "once there's a story, Next up is one line");
+  assert.equal(box.querySelector(".nextup"), null);
+  assert.equal(box.querySelector(".askdock .cta").textContent, "Ask Uncle Tunde");
+  box.querySelector(".askdock .plus").click();
+  assert.deepEqual([...w.document.querySelectorAll(".sheet .addopt")].map((x) => x.textContent), ["Ask Grandma Ese", "Tell your own story", "Write a story", "Add a photo"]);
   await a.close();
 });
 

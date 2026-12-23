@@ -8,7 +8,7 @@ const ago = (ts) => {
   const d = Math.floor(h / 24); return d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 let pinnedQ = null;    // the question "Next up" suggested, asked first in the sitting it starts
-const renderSit = (box, msg) => { const r = sitting ? renderSitting(box, msg) : storyView ? renderStory(box, storyView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
+const renderSit = (box, msg) => { if (voiceNow) { voiceNow.pause(); voiceNow = null; } const r = sitting ? renderSitting(box, msg) : storyView ? renderStory(box, storyView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
 
 
 // Seat the chosen people for this sitting: the first is the storyteller.
@@ -71,22 +71,24 @@ function ring(done, total, size = 34) {
 
 const NEXTCOL = ["#f0b232", "#e26b3f", "#2fa8a0", "#5aa9e6", "#6db56d"];
 // The Stories tab: who to ask next and what, then the stories so far. Everything else lives under Book and Family.
+// Before the first story the question is the screen; after it, the stories are.
 function renderSitHome(box, msg) {
   const order = orderedFamily(), count = storyItems().length;
   box.replaceChildren($(`<div class="sithead"><div><h1 class="title">Stories</h1><p class="sub">${count ? `${count} ${count === 1 ? "story" : "stories"} so far` : "Your first story starts here"}</p></div></div>`));
   if (msg) box.append($(`<p class="hint" role="status" style="margin-top:10px">${esc(msg)}</p>`));
   if (inAppBrowser()) box.append($(`<p class="err" style="margin-top:10px">${esc(micMessage())}</p>`)); // Instagram, Facebook: say so before they try to record
 
-  const others = order.filter((x) => x.p.rel !== SELF), top = others[0];
+  const others = order.filter((x) => x.p.rel !== SELF);
+  if (S.mode === "self") { selfHome(box, others, count, msg); return; }
+  const top = others[0];
   if (!top) { // nobody to ask yet
     const first = $(`<section class="first"><h2>Who do you want to hear from?</h2><div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name">${relSel("")}<button class="btn" type="button">Add</button></div></section>`);
     const fin = first.querySelector("input"), fadd = () => { const v = fin.value.trim(); if (!v) return; S.people ||= []; if (!S.people.some((p) => p.n.toLowerCase() === v.toLowerCase())) S.people.push({ n: v, born: "", ...(first.querySelector(".rel").value ? { rel: first.querySelector(".rel").value } : {}) }); save(); renderSitHome(box, msg); };
     first.querySelector(".padd .btn").onclick = fadd; fin.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); fadd(); } };
     box.append(first);
-  } else { // Next up: one person, one question, and the others one tap away
-    const q = questionFor(top.p, top.st), why = top.st.stories ? `Last recorded ${ago(top.st.last)}` : "No stories yet";
-    const hue = NEXTCOL[hashStr(top.p.n) % NEXTCOL.length];
-    const card = $(`<section class="nextup" style="--bk:${hue}"><div class="nutop">${avHTML(top.p, top.p.n, 72, "nuav")}<div><small>Next up · ${esc(why)}</small><b>${esc(top.p.n)}</b></div></div>${q ? `<p class="nuq">${esc(q.q)}</p>` : ""}<button class="cta" type="button">Ask ${esc(top.p.n)}</button></section>`);
+  } else if (!count) { // before the first story, Next up leads: one person, one question, and the others one tap away
+    const q = questionFor(top.p, top.st), hue = NEXTCOL[hashStr(top.p.n) % NEXTCOL.length];
+    const card = $(`<section class="nextup" style="--bk:${hue}"><div class="nutop">${avHTML(top.p, top.p.n, 72, "nuav")}<div><small>Next up · No stories yet</small><b>${esc(top.p.n)}</b></div></div>${q ? `<p class="nuq">${esc(q.q)}</p>` : ""}<button class="cta" type="button">Ask ${esc(top.p.n)}</button></section>`);
     avPaint(card); card.querySelector("button").onclick = () => beginSitting(box, [top.p.n], q);
     box.append(card);
     if (others.length > 1) {
@@ -94,14 +96,41 @@ function renderSitHome(box, msg) {
       others.slice(1).forEach(({ p, st }) => { const b = $(`<button class="chip" type="button">${esc(p.n)}</button>`); b.onclick = () => beginSitting(box, [p.n], questionFor(p, st)); more.append(b); });
       box.append(more);
     }
+  } else { // after it, what you made leads: Next up shrinks to one line, and Ask sits at the bottom
+    const q = questionFor(top.p, top.st);
+    const slim = $(`<section class="nextslim">${avHTML(top.p, top.p.n, 44, "nuav")}<div><small>Next for ${esc(top.p.n)}</small>${q ? `<p>${esc(q.q)}</p>` : ""}</div></section>`);
+    avPaint(slim); box.append(slim, askDock(box, top, others.slice(1)));
   }
-  const own = $(`<div class="owntell"><button class="btn" type="button" data-a="talk">Tell your own story</button><button class="btn" type="button" data-a="write">Write or add a photo</button></div>`);
-  own.querySelector('[data-a="talk"]').onclick = () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); };
-  own.querySelector('[data-a="write"]').onclick = async () => { if (await writeStory({ who: ensureSelf().n })) renderSit(box, "Story saved on this device."); };
-  box.append(own);
+  if (!top || !count) {
+    const own = $(`<div class="owntell"><button class="btn" type="button" data-a="talk">Tell your own story</button><button class="btn" type="button" data-a="write">Write or add a photo</button></div>`);
+    own.querySelector('[data-a="talk"]').onclick = () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); };
+    own.querySelector('[data-a="write"]').onclick = async () => { if (await writeStory({ who: ensureSelf().n })) renderSit(box, "Story saved on this device."); };
+    box.append(own);
+  }
+  homeTail(box, msg);
+}
+function homeTail(box, msg) {
   if (loreOn()) { const lore = loreSection(box, (m) => renderSitHome(box, m || msg)); if (lore) box.append(lore); } // switched on under Family: what keeps coming up, and who to ask next
-
-  const list = storyList(box); // the library: one story per interview, plus stories typed in
-  if (list) { const sec = $(`<section class="storiesall"></section>`); sec.append(list); box.append(sec); }
+  const lib = storyLibrary(box); if (lib) box.append(lib); // one story per interview, plus stories typed in
+}
+// Your own stories: the question is for you, an old photo is one tap away, and anyone else you'd ask sits just below.
+function selfHome(box, others, count, msg) {
+  const me = ensureSelf(), st = personStats(me), q = questionFor(me, st), answer = () => beginSitting(box, [me.n], q);
+  if (!count) {
+    const hue = NEXTCOL[hashStr(me.n) % NEXTCOL.length];
+    const card = $(`<section class="nextup" style="--bk:${hue}"><div class="nutop">${avHTML(me, me.n, 72, "nuav")}<div><small>Your first question</small><b>${esc(me.n)}</b></div></div>${q ? `<p class="nuq">${esc(q.q)}</p>` : ""}<button class="cta" type="button" data-a="talk">Start answering</button><button class="btn nuphoto" type="button" data-a="photo">Start with an old photo</button></section>`);
+    avPaint(card); card.querySelector('[data-a="talk"]').onclick = answer;
+    card.querySelector('[data-a="photo"]').onclick = async () => { if (await writeStory({ who: me.n, photo: true })) renderSit(box, "Story saved on this device."); };
+    box.append(card);
+    if (others.length) {
+      const more = $(`<div class="askothers"><span>Or ask</span></div>`);
+      others.forEach(({ p, st: s }) => { const b = $(`<button class="chip" type="button">${esc(p.n)}</button>`); b.onclick = () => beginSitting(box, [p.n], questionFor(p, s)); more.append(b); });
+      box.append(more);
+    }
+  } else {
+    const slim = $(`<section class="nextslim">${avHTML(me, me.n, 44, "nuav")}<div><small>Your next question</small>${q ? `<p>${esc(q.q)}</p>` : ""}</div></section>`);
+    avPaint(slim); box.append(slim, askDock(box, { p: me, st }, others, "Answer the next question"));
+  }
+  homeTail(box, msg);
 }
 

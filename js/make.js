@@ -15,17 +15,13 @@ function renderMake(box) {
   const pic = (lead.art && lead.art.length && (artOf(lead.sid)[0] || {}).url) || lead.photoUrl || ""; // the object URL lives on the clip that holds the photo, not on the Blob
   const pages = 3 + items.reduce((n, x) => n + 1 + Math.ceil((x.text || "").length / 2200) + (x.art || []).length, 0);
   const cover = $(`<section class="bookhero"><div class="bookcover">${pic ? `<img src="${esc(pic)}" alt="">` : ""}<small>Issue 01</small><b>The ${esc(f || "family")}s</b><span>${esc(lead.q || "")}</span></div>
-    <div><p class="bookfacts"><b>${items.length}</b> ${items.length === 1 ? "story" : "stories"} · about <b>${pages}</b> pages</p>
-    <button class="cta" type="button" id="mk">Make the magazine</button></div></section>`);
+    <p class="bookfacts"><b>${items.length}</b> ${items.length === 1 ? "story" : "stories"} · about <b>${pages}</b> pages</p>
+    <button class="cta" type="button" id="mk">Preview the magazine</button></section>`);
   cover.querySelector("#mk").onclick = magazineSheet; box.append(cover);
-  const list = $(`<section><h2 class="sec">In the book</h2><ul class="booklist"></ul></section>`);
-  items.slice().reverse().forEach((x) => list.querySelector("ul").append($(`<li><b>${esc(x.q || "A story")}</b><span>${esc(x.who || "")}${x.who ? " · " : ""}${new Date(x.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></li>`)));
+  const list = $(`<section><h2 class="sec">In the book <span class="cnt">${items.length}</span></h2><ul class="booklist"></ul></section>`);
+  items.forEach((x, i) => list.querySelector("ul").append($(`<li><span class="bknum">${String(i + 1).padStart(2, "0")}</span><div><b>${esc(x.q || "A story")}</b><span>${esc(x.who || "")}${x.who ? " · " : ""}${new Date(x.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></div></li>`)));
   box.append(list);
-  if (stories.length && canFilm) {
-    const ex = $(`<section><h2 class="sec">Extras</h2><div class="extra"><div><b>A story film</b><span>Their voice over the pictures, made on this phone.</span></div><select class="inp sm" aria-label="Story for the film">${stories.slice().reverse().map((x) => `<option value="${esc(x.sid)}">${esc(x.q || "A story")}</option>`).join("")}</select><button class="btn" type="button">Make the film</button></div></section>`);
-    ex.querySelector("button").onclick = () => filmSheet(ex.querySelector("select").value);
-    box.append(ex);
-  }
+  if (stories.length) { const films = $(`<section><h2 class="sec">Films</h2></section>`); films.append(filmShelf(storyItems())); box.append(films); } // one still per story with a voice, made on this phone
 }
 const closeBtn = (close) => { const b = $(`<button class="btn" type="button" style="width:100%;margin-top:16px">Close</button>`); b.onclick = close; return b; };
 /* ---------- A publication made from the family's selected words ---------- */

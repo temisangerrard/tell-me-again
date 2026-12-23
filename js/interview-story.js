@@ -96,29 +96,47 @@ function writeUp(sid, onStep = () => {}, check = null) {
   return run;
 }
 
-// The story screen: the story, its photo, the voice, and the interview it came from.
+// The story screen, picture first: the painting or photo across the top, the title, who told it and when, the voice, then the words.
+// Share, film, photo and writing it again sit behind the ··· button; the interview it came from is folded underneath.
 function renderStory(box, sid, msg) {
   const parts = interviewClips(sid), s = storyFor(sid);
   if (!parts.length && !clipsLoaded) { box.replaceChildren($(`<p class="hint" role="status">Opening the story</p>`)); return true; } // main.js redraws once loaded
   if (!parts.length) { storyView = null; return renderSitHome(box, msg); }
-  const who = parts[0].who || "";
-  const back = $(`<button class="btn gback" type="button">‹ Back</button>`); back.onclick = () => { storyView = null; renderSit(box); };
-  const when = new Date(parts[0].at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-  box.replaceChildren(back, $(`<p class="stkick">${esc(who)} · ${esc(when)}</p>`));
+  const who = parts[0].who || "", first = parts[0];
+  const when = new Date(first.at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const bar = $(`<div class="stbar"><button class="stclose" type="button" aria-label="Back to Stories">${ICON.back}</button></div>`);
+  bar.firstChild.onclick = () => { storyView = null; renderSit(box); window.scrollTo(0, 0); };
+  box.replaceChildren(bar);
+  const pic = (artOf(sid)[0] || {}).url || first._photoUrl || "";
+  if (pic) box.append($(`<figure class="sthero"><img src="${pic}" alt=""></figure>`));
   if (msg) box.append($(`<p class="hint" role="status">${esc(msg)}</p>`));
   const body = $(`<div class="stbody"></div>`); box.append(body);
   const start = async () => {
     if (!(await canWriteUp())) { paint(); return; }
+    writeErr.delete(sid);
     const w = $(`<div class="writing" role="status" aria-live="polite"><div class="pen" aria-hidden="true"></div><h2>Writing up ${esc(who ? who + "'s" : "the")} story</h2><p class="step">Getting ready</p></div>`);
     body.replaceChildren(w);
     const spinner = [...w.childNodes];
     const check = async (items) => { const fixes = await checkNames(w, items, sid); w.replaceChildren(...spinner); return fixes; };
     try { await writeUp(sid, (t) => { const s = w.querySelector(".step"); if (s) s.textContent = t; }, check); if (box.isConnected && storyView === sid) renderStory(box, sid); }
-    catch (e) { if (box.isConnected && storyView === sid) paint(e.message); }
+    catch (e) { writeErr.set(sid, e.message); if (box.isConnected && storyView === sid) paint(e.message); }
+  };
+  const moreSheet = (st) => {
+    const b = $(`<div><h2>${esc(st.title || "This story")}</h2><div class="addlist"></div><div class="stphoto"></div><p class="hint" role="status" id="stm"></p></div>`), list = b.querySelector(".addlist");
+    let close = () => {};
+    const opt = (label, fn) => { const x = $(`<button class="addopt" type="button">${label}</button>`); x.onclick = fn; list.append(x); };
+    if (parts.some(hasAudio)) opt("Make a film", () => { close(); filmSheet(sid); });
+    opt("Share", async () => { b.querySelector("#stm").textContent = await shareStory({ who, q: st.title || "", text: st.text, blob: parts.length === 1 ? first.blob : null, photo: first.photo }); });
+    opt("Write it again", () => { if (st.state === "edited" && !confirm("Write it again from the interview? Your edits to this story will be replaced.")) return; close(); start(); });
+    const ph = b.querySelector(".stphoto"), paintPhoto = () => { ph.replaceChildren(photoControls(first, () => { paintPhoto(); renderStory(box, sid); })); }; paintPhoto();
+    close = sheet(st.title || "This story", b); b.append(closeBtn(close));
   };
   function paint(err) {
     const st = storyFor(sid); body.replaceChildren();
+    bar.querySelector(".stmore")?.remove();
+    const chips = $(`<div class="stchips">${who ? `<span>${esc(who)}</span>` : ""}<span>${esc(when)}</span></div>`), voice = voiceButton(parts); if (voice) chips.append(voice);
     if (st && st.text) {
+      const more = $(`<button class="stmore" type="button" aria-label="More for this story">···</button>`); more.onclick = () => moreSheet(st); bar.append(more);
       const title = $(`<textarea class="sttitle" rows="1" maxlength="80" aria-label="Story title"></textarea>`); title.value = st.title || ""; title.placeholder = "Give it a title";
       title.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
       const text = $(`<textarea class="sttext" aria-label="The story. You can edit it."></textarea>`); text.value = st.text;
@@ -126,48 +144,28 @@ function renderStory(box, sid, msg) {
       const note = $(`<p class="txs">${st.state === "edited" ? "Edited by you." : ""}</p>`);
       title.oninput = () => { title.value = title.value.replace(/\n/g, " "); fit(); st.title = title.value; st.state = "edited"; note.textContent = "Edited by you."; save(); };
       text.oninput = () => { st.text = text.value; st.state = "edited"; note.textContent = "Edited by you."; fit(); save(); };
-      body.append(title, text, note); requestAnimationFrame(fit);
+      body.append(title, chips, text, note); requestAnimationFrame(fit);
+      body.append(artSection(sid, () => renderStory(box, sid)));
     } else {
-      body.append($(`<div class="stempty"><h2>${parts.length} ${parts.length === 1 ? "answer" : "answers"} from ${esc(who || "this interview")}</h2><p class="para">One story, in ${who ? esc(who) + "'s" : "their"} own words.</p></div>`));
+      body.append($(`<div class="stempty"><h2>${parts.length} ${parts.length === 1 ? "answer" : "answers"} from ${esc(who || "this interview")}</h2></div>`), chips);
       if (err) body.append($(`<p class="err" role="status">${esc(err)}</p>`));
       const go = $(`<button class="cta" type="button">${err ? "Try again" : "Write up the story"}</button>`); go.onclick = start; body.append(go);
+      const ph = $(`<div class="stphoto"></div>`), paintPhoto = () => ph.replaceChildren(photoControls(first, paintPhoto)); paintPhoto(); body.append(ph);
     }
-    if (st && st.text) body.append(artSection(sid, () => renderStory(box, sid)));
-    const first = parts[0], ph = $(`<div class="stphoto"></div>`), paintPhoto = () => ph.replaceChildren(photoControls(first, paintPhoto)); paintPhoto(); body.append(ph);
-    const acts = $(`<div><div class="stacts">${st && st.text ? `<button class="btn" type="button" data-a="film">Make a film</button><button class="btn" type="button" data-a="share">Share</button><button class="btn" type="button" data-a="again">Write it again</button>` : ""}</div><p class="hint" role="status" id="stm"></p></div>`);
-    const sh = acts.querySelector('[data-a="share"]'); if (sh) sh.onclick = async () => { body.querySelector("#stm").textContent = await shareStory({ who, q: st.title || "", text: st.text, blob: parts.length === 1 ? first.blob : null, photo: first.photo }); };
-    const fm = acts.querySelector('[data-a="film"]'); if (fm) fm.onclick = () => filmSheet(sid);
-    const ag = acts.querySelector('[data-a="again"]'); if (ag) ag.onclick = () => { if (st.state === "edited" && !confirm("Write it again from the interview? Your edits to this story will be replaced.")) return; start(); };
-    body.append(acts);
     const iv = $(`<details class="fold ivlog"${st && st.text ? "" : " open"}><summary>The interview <span class="cnt">${parts.length} ${parts.length === 1 ? "answer" : "answers"}</span></summary><ul class="clips"></ul></details>`);
     parts.forEach((c) => iv.querySelector(".clips").append(clipRow(c, box)));
     body.append(iv);
   }
-  if (!s && writing.has(sid)) start(); else paint();
+  if (!s && writing.has(sid)) start(); else paint(writeErr.get(sid));
   return true;
 }
 
-// A list of stories: tap one to open it.
-function storyList(box, who) {
-  const items = storyItems(who); if (!items.length) return null;
-  const ul = $(`<ul class="stlist"></ul>`);
-  items.forEach((it) => {
-    if (it.kind === "written") { ul.append(clipRow(it.clip, box)); return; }
-    const sub = it.story && it.story.text ? `${it.story.text.split(/\s+/).length} words` : `${it.parts.length} ${it.parts.length === 1 ? "answer" : "answers"} · ready to write up`;
-    const pic = (it.photo && it.photo._photoUrl) || (it.parts && it.parts[0]._artUrls && it.parts[0]._artUrls[0]);
-    const li = $(`<li class="stcard"><button type="button">${pic ? `<img src="${pic}" alt="">` : `<span class="stinit" aria-hidden="true" style="--tint:${tintFor(it.who || "")}">${esc(initial(it.who || "?"))}</span>`}<span class="stmeta"><b>${esc(it.title)}</b><em>${esc(it.who || "")} · ${ago(it.at)} · ${sub}</em></span></button></li>`);
-    li.querySelector("button").onclick = () => { storyView = it.sid; renderSit(box); window.scrollTo(0, 0); };
-    ul.append(li);
-  });
-  return ul;
-}
-
-// When an interview ends: open its story and start writing it up.
+// When an interview ends: back to Stories, where its row says it's being written, and the writing starts.
 async function afterInterview(box, made) {
   const c = clips.find((x) => made.includes(x.id) && x.sid); if (!c) return false;
   S.sittings.push({ d: new Date().toISOString(), r: null, t: [], ...(c.who ? { p: c.who } : {}) });
-  sitting = null; pinnedQ = null; storyView = c.sid; save();
+  sitting = null; pinnedQ = null; storyView = null; save();
   renderSit(box); window.scrollTo(0, 0);
-  if (!storyFor(c.sid)) { const b = box.querySelector(".stempty + .cta, .stbody .cta"); if (b) b.click(); }
+  if (!storyFor(c.sid)) writeInBackground(box, c.sid);
   return true;
 }
