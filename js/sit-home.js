@@ -99,6 +99,7 @@ function renderSitHome(box, msg) {
   own.querySelector('[data-a="talk"]').onclick = () => { const p = ensureSelf(); beginSitting(box, [p.n], questionFor(p, personStats(p))); };
   own.querySelector('[data-a="write"]').onclick = async () => { if (await writeStory({ who: ensureSelf().n })) renderSit(box, "Story saved on this device."); };
   box.append(own);
+  if (loreOn()) { const lore = loreSection(box, (m) => renderSitHome(box, m || msg)); if (lore) box.append(lore); } // switched on under Family: what keeps coming up, and who to ask next
 
   const list = storyList(box); // the library: one story per interview, plus stories typed in
   if (list) { const sec = $(`<section class="storiesall"></section>`); sec.append(list); box.append(sec); }

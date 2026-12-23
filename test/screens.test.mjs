@@ -76,3 +76,20 @@ test("sign-up asks for birth years and where the family comes from, and keeps th
   const add = d.querySelector(".padd input"); add.value = "Mum"; d.querySelector(".padd .btn").click();
   assert.ok(d.querySelector('.plist input[inputmode="numeric"]'), "a year-born field for each person");
 }));
+
+test("a story with a photo and no painting puts that photo on the Book cover", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; render()');
+  w.eval(`clips.push({ id: "p1", q: "Our first house", who: "Mum", at: Date.now(), dur: 0, text: "We moved in the rain.", tx: "typed", blob: new Blob([]), photo: new Blob(["img"], { type: "image/jpeg" }), _photoUrl: "blob:photo-1" })`);
+  const box = mount(w, d, "renderMake");
+  assert.match(box.querySelector(".bookcover").outerHTML, /blob:photo-1/);
+}));
+
+test("with story suggestions switched on, Stories shows the family lore and who to ask next; off, it stays quiet", () => withApp((w, d) => {
+  w.eval('S.step = 7; S.name = "Ade"; S.people = [{ n: "Mum", born: "1955" }]; render()');
+  story(w, "s1", "Mum", "We lived by the river in Onitsha.");
+  w.eval('withdrawConsent("lore")'); let box = mount(w, d, "renderSitHome");
+  assert.equal(box.querySelector(".lore"), null, "off: nothing");
+  w.eval('S.consent.lore = true; S.consent.v = PRIVACY_V; S.lore = { clips: {} }');
+  box = mount(w, d, "renderSitHome");
+  assert.ok(box.querySelector(".lore"), "on: the lore section, with a way to read the stories");
+}));

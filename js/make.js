@@ -12,7 +12,7 @@ function renderMake(box) {
     box.append(e); return;
   }
   const lead = items.find((x) => x.art && x.art.length) || items.find((x) => x.photo) || items[0];
-  const pic = (lead.art && lead.art.length && (artOf(lead.sid)[0] || {}).url) || (lead.photo && lead.photo._photoUrl) || "";
+  const pic = (lead.art && lead.art.length && (artOf(lead.sid)[0] || {}).url) || lead.photoUrl || ""; // the object URL lives on the clip that holds the photo, not on the Blob
   const pages = 3 + items.reduce((n, x) => n + 1 + Math.ceil((x.text || "").length / 2200) + (x.art || []).length, 0);
   const cover = $(`<section class="bookhero"><div class="bookcover">${pic ? `<img src="${esc(pic)}" alt="">` : ""}<small>Issue 01</small><b>The ${esc(f || "family")}s</b><span>${esc(lead.q || "")}</span></div>
     <div><p class="bookfacts"><b>${items.length}</b> ${items.length === 1 ? "story" : "stories"} · about <b>${pages}</b> pages</p>
@@ -38,9 +38,9 @@ const quoteIn = (q, text) => { const flat = (x) => String(x || "").replace(/[“
 function bookItems() {
   const done = storiesOf().filter((s) => s.text && s.text.trim() && interviewClips(s.sid).length), inStory = new Set(done.map((s) => s.sid));
   const st = done.map((s) => { const parts = interviewClips(s.sid), host = parts[0] || {};
-    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: quoteIn(s.quote, s.text), at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, art: host.art || [], voiced: true,
+    return { id: s.id, sid: s.sid, q: s.title || "A story", text: s.text, quote: quoteIn(s.quote, s.text), at: s.at, who: s.who, photo: (parts.find((c) => c.photo) || {}).photo, photoUrl: (parts.find((c) => c.photo) || {})._photoUrl || "", art: host.art || [], voiced: true,
       qa: parts.filter((c) => c.text && c.text.trim()).map((c) => ({ q: isFreeQ(c.q) ? "" : c.q, a: c.text.trim() })) }; });
-  const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, art: [], qa: [], voiced: hasAudio(c) }));
+  const loose = clips.filter((c) => !(c.sid && inStory.has(c.sid)) && magazineReady(c)).map((c) => ({ id: c.id, q: c.q, text: c.text || "", at: c.at, who: c.who, photo: c.photo, photoUrl: c._photoUrl || "", art: [], qa: [], voiced: hasAudio(c) }));
   return [...st, ...loose].sort((a, b) => a.at - b.at);
 }
 const dataUrl = (blob) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(""); r.readAsDataURL(blob); });
