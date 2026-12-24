@@ -20,7 +20,7 @@ function welcome() {
       <div class="hero-mag" id="product-example">${samplePages("hero")}</div>
     </div>
     ${landingBody(FAQ)}
-    <footer class="foot"><span>Made by Settley Studio</span><button type="button" id="restore-welcome">Restore backup</button><button type="button" id="pvl">Privacy</button><a href="mailto:${PRIVACY_MAIL}">Contact</a></footer>
+    <footer class="foot"><span>Made by Settley Studio</span><button type="button" id="restore-welcome">Restore backup</button><button type="button" id="pvl">Privacy${STORY_METRICS_AVAILABLE ? " and optional analytics" : ""}</button><a href="mailto:${PRIVACY_MAIL}">Contact</a></footer>
   </section>`);
   host.append(el); wireLanding(el);
   el.querySelector("#restore-welcome").onclick = () => { const b = $(`<div><h2>Restore backup</h2></div>`); backupControls(b, false); const close = sheet("Restore backup", b); b.append(closeBtn(close)); };
