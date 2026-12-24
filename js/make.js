@@ -227,6 +227,7 @@ function publicationPreview(html, label = "Family magazine") {
     const publication = window.open("", "_blank");
     if (!publication) { preview.querySelector(".err").textContent = "Allow pop-ups to print the book, or download it and print from your browser."; return; }
     publication.opener = null; publication.document.write(html); publication.document.close();
+    captureMilestone("publication opened");
     publication.focus(); Promise.all([...publication.document.images].map(img => img.decode().catch(() => {}))).then(() => publication.document.fonts.ready).then(() => publication.print());
   };
 }

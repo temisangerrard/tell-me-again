@@ -53,6 +53,7 @@ function runInterview(stream, who, firstQ) {
       if (ended) return; ended = true; clearInterval(clock); stopMeter();
       if (curQ) S.asked.push(curQ.q);
       const r = await rec.stop(); made.push(...r.made); save();
+      if (r.made.length) captureMilestone("recording saved");
       stream.getTracks().forEach((t) => t.stop()); live = null; try { wake && wake.release(); } catch {}
       ov.remove(); document.body.classList.remove("lock"); resolve(made);
     }

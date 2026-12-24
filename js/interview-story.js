@@ -93,6 +93,7 @@ function writeUp(sid, onStep = () => {}, check = null) {
     if (!j.story) throw new Error("There wasn't enough said to make a story. Record a little more and try again.");
     let s = storyFor(sid); if (!s) { s = { id: sid, sid, who, at: parts[0].at }; storiesOf().unshift(s); }
     Object.assign(s, { title: j.title || (isFreeQ(parts[0].q) ? "" : parts[0].q), text: j.story, quote: j.quote || "", made: Date.now(), state: "ai" }); save();
+    captureMilestone("story created");
     return s;
   })();
   writing.set(sid, run); run.finally(() => writing.delete(sid)).catch(() => {});

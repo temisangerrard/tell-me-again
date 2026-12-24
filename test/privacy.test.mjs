@@ -55,3 +55,27 @@ test("the content policy allows only our own scripts, and its hash matches the o
     assert.ok(!/\son[a-z]+="/.test(read(f)), `${f}: no inline event handlers`);
   }
 });
+
+test("usage events require both release approval and browser permission", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { runInNewContext } = await import("node:vm");
+  const source = readFileSync(new URL("../js/metrics.js", import.meta.url), "utf8");
+  const sent = [];
+  let allowed = false;
+  const context = {
+    fetch: async (_, options) => sent.push(options),
+    crypto: { randomUUID: () => "random" },
+    localStorage: { getItem: () => allowed ? "yes" : null }
+  };
+  const run = code => runInNewContext(code + '\ncaptureMilestone("private words");captureMilestone("story created");', {...context});
+  const enabled = source.replace("AVAILABLE = false", "AVAILABLE = true");
+  run(enabled);
+  allowed = true;
+  run(source);
+  run(enabled);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].referrerPolicy, "no-referrer");
+  assert.equal(sent[0].credentials, "omit");
+  assert.deepEqual(Object.keys(JSON.parse(sent[0].body).properties).sort(),
+    ["$geoip_disable", "$process_person_profile", "distinct_id", "product"]);
+});
