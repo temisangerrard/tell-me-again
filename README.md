@@ -72,6 +72,7 @@ npx wrangler deploy
 
 ## Tasks still to do
 
+- [x] Start an unscripted recording session or ask a custom question without changing the guided question queue.
 - [x] Review individual sources and compose an A5 memoir (written with AI after consent, or arranged on the device) or reviewed interview from the Book tab. See `docs/memoir.md`.
 
 Roughly in priority order.

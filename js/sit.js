@@ -105,32 +105,36 @@ function clipRow(c, box) {
 }
 
 function renderSitting(box, msg) {
-  const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = solo ? "Start talking" : "Start the interview";
+  const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = freeSession ? "Start recording" : solo ? "Start talking" : "Start the interview";
   const back = $(`<button class="btn gback" type="button">‹ Stories</button>`);
   back.onclick = () => { if (live) return; sitting = null; pinnedQ = null; renderSit(box); };
-  box.replaceChildren(back, $(`<h1 class="title">${solo ? "Your story" : S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
+  box.replaceChildren(back, $(`<h1 class="title">${freeSession ? (solo ? "Your story" : (S.seats[1] ? `${esc(S.seats[1])}’s story` : "Record a story")) : solo ? "Your story" : S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
+  const mode = $(`<button class="btn wide" id="session-mode" type="button">${freeSession ? "Use suggested questions" : "Ask your own question"}</button>`);
+  if (!freeSession) box.append(mode);
   // The table: you at the bottom, the storyteller across from you, witnesses either side, the question in the middle.
-  const table = $(`<div class="table" role="group" aria-label="Who is at the table"></div>`);
+  const table = $(`<div class="${freeSession ? "open-session" : "table"}" role="group" aria-label="${freeSession ? "Recording setup" : "Who is at the table"}"></div>`);
   const seatEls = [0, 1, 2, 3].map((i) => {
     const who = S.seats[i];
     const el = $(`<div class="seat ${SEAT_CLS[i]} ${who ? "on" : ""}"><div class="av" aria-hidden="true" style="--tint:${tintFor(who || "")}">${who ? esc(initial(who)) : "+"}</div><div class="role">${ROLES[i]}</div><div class="nm"${who ? ` title="${esc(who)}"` : ""}>${who ? esc(who) : "Empty chair"}</div></div>`);
-    if (i && (who || i === 1)) table.append(el); return el; // the storyteller and anyone listening; not you, you're holding the phone
+    if (!freeSession && i && (who || i === 1)) table.append(el); return el; // the storyteller and anyone listening; not you, you're holding the phone
   });
-  const q = nextQuestion(), ch = q && CHAPTERS.find((c) => c.id === q.c), fu = q ? (q.f && q.f.length ? q.f : FOLLOWUPS.slice(0, 3)) : [];
+  const q = freeSession ? null : nextQuestion(), ch = q && CHAPTERS.find((c) => c.id === q.c), fu = q ? (q.f && q.f.length ? q.f : FOLLOWUPS.slice(0, 3)) : [];
   const w = $(`<div class="whisper">
-    ${q ? `<small>${esc(ch ? ch.label : "")}</small>` : ""}
-    <div class="q">${q ? esc(q.q) : "That's every question we have for these topics. Add more topics under Family."}</div>
+    ${freeSession ? `<label class="field"><span class="lbl">Question or topic (optional)</span><input class="inp sm" id="free-topic" type="text" maxlength="200" autocomplete="off"></label>` : `${q ? `<small>${esc(ch ? ch.label : "")}</small>` : ""}
+    <div class="q">${q ? esc(q.q) : "That's every question we have for these topics. Add more topics under Family."}</div>`}
     ${q && q.tip && !solo ? `<p class="tip">${esc(q.tip)}</p>` : ""}
     ${q && q.photo ? `<p class="photoidea"><b>Photo to have to hand:</b> ${esc(q.photo)}</p>` : ""}
     ${q && q.sensitive ? `<p class="warn">${solo ? "This one can bring up hard memories. Skip it if you'd rather." : "This one can bring up hard memories. Check they're happy to go there, and let them skip it."}</p>` : ""}
     ${q ? `<p class="hint" id="fuh">${solo ? "If you get stuck" : "If they go quiet"}</p><div class="fus" role="group" aria-labelledby="fuh"></div>` : ""}
     <button class="cta" id="rec" type="button">${START}</button>
     <p class="rs" id="rs" role="status"></p>
-    <div class="row2"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${q ? "" : " disabled"}>Skip this question</button></div></div>`);
+    <div class="row2${freeSession ? " open-session-actions" : ""}"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${freeSession ? " hidden" : q ? "" : " disabled"}>Skip this question</button></div></div>`);
   fu.forEach((t) => { const c = $(`<button class="fu" type="button" aria-pressed="false">${esc(t)}</button>`); c.onclick = () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); w.querySelector(".fus").append(c); });
+  const topic = w.querySelector("#free-topic"); if (topic) { topic.value = freeTopic; topic.oninput = () => { freeTopic = topic.value; }; }
+  mode.onclick = () => { if (live || w.querySelector("#rec").disabled) return; freeSession = !freeSession; renderSitting(box); };
   w.querySelector("#skip").onclick = () => { if (q) { S.asked.push(q.q); save(); renderSitting(box); } };
-  w.querySelector("#wr").onclick = async () => { if (live) return; const c = await writeStory({ who: S.seats[1] || "Storyteller", q: q ? q.q : "" }); if (!c || !box.isConnected) return; if (q) S.asked.push(q.q); save(); renderSitting(box, "Story saved on this device."); };
-  table.append(w); box.append(table);
+  w.querySelector("#wr").onclick = async () => { if (live) return; const c = await writeStory({ who: S.seats[1] || "Storyteller", q: freeSession ? freeTopic.trim() : q ? q.q : "" }); if (!c || !box.isConnected) return; if (q) S.asked.push(q.q); save(); renderSitting(box, "Story saved on this device."); };
+  table.append(w); box.append(table); if (freeSession) box.append(mode);
 
   const rec = w.querySelector("#rec"), rs = w.querySelector("#rs"), skip = w.querySelector("#skip"), role = seatEls[1].querySelector(".role");
   rs.textContent = msg || "";
@@ -143,6 +147,7 @@ function renderSitting(box, msg) {
     if (!sitting) { if (!(await chooseSitting())) return; renderSitting(box); box.querySelector("#rec").click(); return; }
     if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") { rs.textContent = "This browser can't record yet. Try the latest Chrome or Safari."; return; }
     if (restoring) return;
+    const isFree = freeSession, first = isFree ? (freeTopic.trim() ? { q: freeTopic.trim() } : null) : q;
     rec.disabled = true;
     const permitted = await beforeRecording(S.seats[1] || "Storyteller", solo);
     if (!permitted || !box.isConnected || box.hidden || restoring) { rec.disabled = false; return; }
@@ -151,10 +156,10 @@ function renderSitting(box, msg) {
     catch (e) { rec.disabled = false; let state = null; if (e && e.name === "NotAllowedError") { try { state = (await navigator.permissions.query({ name: "microphone" })).state; } catch {} } rs.textContent = micMessage(e, state); return; }
     if (!box.isConnected || box.hidden || restoring) { stream.getTracks().forEach(t => t.stop()); rec.disabled = false; return; }
     rec.disabled = false;
-    const who = S.seats[1] || "Storyteller", made = await runInterview(stream, who, q);
+    const who = S.seats[1] || "Storyteller", made = await runInterview(stream, who, first, isFree);
     if (!box.isConnected) return;
     if (made.length && (await afterInterview(box, made))) return;
-    renderSitting(box, made.length ? `Saved ${made.length} ${made.length === 1 ? "recording" : "recordings"} on this device. You'll find them under Recorded.` : "Nothing was kept. Answers under a few seconds are treated as skips.");
+    renderSitting(box, made.length ? `Saved ${made.length} ${made.length === 1 ? "recording" : "recordings"} on this device. You'll find them under Recorded.` : isFree ? "Recording was too short to save." : "Nothing was kept. Answers under a few seconds are treated as skips.");
     if (S.consent.transcribe && S.autoTx) made.forEach((id) => { const c = clips.find((x) => x.id === id), li = c && [...document.querySelectorAll(".clips li")].find((x) => x.querySelector("audio") && x.querySelector("audio").src === c.url); if (li && li._run) li._run(); });
   };
 

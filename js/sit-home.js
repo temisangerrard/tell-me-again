@@ -8,6 +8,8 @@ const ago = (ts) => {
   const d = Math.floor(h / 24); return d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : new Date(ts).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 let pinnedQ = null;    // the question "Next up" suggested, asked first in the sitting it starts
+let freeSession = false; // an open conversation
+let freeTopic = "";
 let autoRec = false;   // set by the main buttons: open the sitting and start recording at once
 const renderSit = (box, msg) => { if (voiceNow) { voiceNow.pause(); voiceNow = null; } const r = sitting ? renderSitting(box, msg) : storyView ? renderStory(box, storyView, msg) : renderSitHome(box, msg); if (box.id === "sit" && !box.hidden) navMark(); return r; };
 
@@ -17,19 +19,20 @@ function applySitting(names) {
   const pr = S.people.find((x) => x.n === names[0]);
   S.elder = { name: names[0] || "", born: (pr && pr.born) || "" }; S.seats = [meName(), names[0] || "Storyteller", ...names.slice(1, 3)]; sitting = names; sitFrom = Date.now(); save();
 }
-function chooseSitting() {
+function chooseSitting(requirePerson = false) {
   return new Promise((res) => {
     let picked = sitting ? [...sitting] : [], done = false;
-    const b = $(`<div><h2>Who's joining?</h2><div class="chips plist2" role="group" aria-label="Who's joining"></div>
+    const heading = requirePerson ? "Who’s telling the story?" : "Who\'s joining?";
+    const b = $(`<div><h2>${heading}</h2><div class="chips plist2" role="group" aria-label="${heading}"></div>
       <div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name"><button class="btn" id="pa" type="button">Add</button></div>
-      <button class="cta" id="here" type="button" style="margin-top:20px">Start here</button></div>`);
+      <button class="cta" id="here" type="button" style="margin-top:20px">${requirePerson ? "Continue" : "Start here"}</button></div>`);
     const chips = b.querySelector(".chips"), inp = b.querySelector("input");
-    const draw = () => { chips.replaceChildren(...S.people.map((p) => { const i = picked.indexOf(p.n), c = $(`<button class="chip" type="button" aria-pressed="${i >= 0}">${esc(p.n)}${i === 0 ? " · storyteller" : ""}</button>`);
+    const draw = () => { b.querySelector("#here").disabled = requirePerson && !picked.length; chips.replaceChildren(...S.people.map((p) => { const i = picked.indexOf(p.n), c = $(`<button class="chip" type="button" aria-pressed="${i >= 0}">${esc(p.n)}${i === 0 ? (requirePerson ? " (storyteller)" : " · storyteller") : ""}</button>`);
       c.onclick = () => { picked = i >= 0 ? picked.filter((x) => x !== p.n) : [...picked, p.n].slice(0, 3); draw(); }; return c; })); };
     const add = () => { const n = inp.value.trim(); if (!n) return; if (!S.people.some((p) => p.n.toLowerCase() === n.toLowerCase())) S.people.push({ n, born: "" }); if (picked.length < 3 && !picked.includes(n)) picked.push(n); inp.value = ""; save(); draw(); inp.focus(); };
     b.querySelector("#pa").onclick = add; inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
     const apply = () => applySitting(picked);
-    const close = sheet("Who's joining?", b);
+    const close = sheet(heading, b);
     b.querySelector("#here").onclick = () => { apply(); done = true; close(); res(true); };
     new MutationObserver((_, ob) => { if (!document.body.contains(b)) { ob.disconnect(); if (!done) res(false); } }).observe(document.body, { childList: true, subtree: true });
     draw(); inp.focus();
@@ -37,10 +40,10 @@ function chooseSitting() {
 }
 
 // Begin a sitting with these people (the first is the storyteller), or ask who when none are given.
-async function beginSitting(box, names, question, rec = false) {
-  if (names) applySitting(names); else await chooseSitting();
+async function beginSitting(box, names, question, rec = false, free = false) {
+  if (names) applySitting(names); else if (!(await chooseSitting(free))) return;
   if (!sitting) return;
-  pinnedQ = question || null; autoRec = rec; renderSitting(box); navMark();
+  freeSession = free; freeTopic = ""; pinnedQ = question || null; autoRec = rec; renderSitting(box); navMark();
 }
 
 // ---- what we know about each person, from the recordings that say who spoke
@@ -79,6 +82,9 @@ function renderSitHome(box, msg) {
   if (msg) box.append($(`<p class="hint" role="status" style="margin-top:10px">${esc(msg)}</p>`));
   if (inAppBrowser()) box.append($(`<p class="err" style="margin-top:10px">${esc(micMessage())}</p>`)); // Instagram, Facebook: say so before they try to record
 
+  const start = $(`<button class="cta" id="free-start" type="button">Start a session</button>`);
+  start.onclick = () => beginSitting(box, null, null, false, true);
+  box.append(start);
   const others = order.filter((x) => x.p.rel !== SELF);
   if (S.mode === "self") { selfHome(box, others, count, msg); return; }
   const top = others[0];
