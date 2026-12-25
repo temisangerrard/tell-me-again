@@ -47,3 +47,24 @@ test("when someone has covered every topic, the fallback question still suits th
   const q = w.eval(`nextQuestion("Sis")`); assert.ok(!q.for || q.for.includes("sibling"), "the question is one a sibling can be asked");
   assert.equal(w.eval(`questionFor(S.people[1], { covered: new Set(["us", "parent"]) })`).for === undefined || w.eval(`questionFor(S.people[1], { covered: new Set(["us", "parent"]) }).for.includes("sibling")`), true);
 }));
+
+test("free conversations record once, with their own topic, and leave suggested questions untouched", () => withApp(async (w, d) => {
+  fake(w);
+  const done = w.eval('runInterview(__stream, "Grandma", { q: "How did you meet Dad?" }, true)');
+  const ov = d.querySelector(".iv");
+  assert.equal(ov.querySelector(".q").textContent, "How did you meet Dad?");
+  assert.ok(ov.querySelector(".ivnext").hidden);
+  assert.ok(ov.querySelector(".fus").hidden);
+  ov.querySelector(".ivnext").click();
+  assert.equal(w.eval("__recs.length"), 1);
+  ov.querySelector(".ivend").click(); ov.querySelector(".ivend").click();
+  assert.equal((await done).length, 1);
+  assert.equal(w.eval("clips[0].q"), "How did you meet Dad?");
+  assert.equal(w.eval("S.asked.length"), 0);
+  const blank = w.eval('runInterview(__stream, "Grandma", null, true)');
+  assert.equal(d.querySelector(".iv .q").textContent, "Conversation");
+  d.querySelector(".ivend").click(); d.querySelector(".ivend").click();
+  await blank;
+  assert.equal(w.eval("clips[0].q"), "Free story");
+  assert.equal(w.eval("S.asked.length"), 0);
+}));

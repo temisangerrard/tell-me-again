@@ -83,3 +83,24 @@ test("with nobody to ask, Stories asks who you want to hear from and adds them",
   await a.close();
 });
 
+
+test("start a session selects the storyteller without forcing a question", async () => {
+  const { a, w, box } = await setup();
+  try {
+    w.eval("renderSit(__box)");
+    box.querySelector("#free-start").click();
+    const sh = w.document.querySelector(".sheet");
+    assert.ok(sh.querySelector("#here").disabled);
+    sh.querySelector(".chip").click(); sh.querySelector("#here").click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.equal(w.eval("S.seats[1]"), "Grandma Ese");
+    assert.equal(box.querySelector("#rec").textContent, "Start recording");
+    assert.ok(box.querySelector("#free-topic"));
+    assert.equal(box.querySelector(".whisper .q"), null);
+    box.querySelector("#session-mode").click();
+    assert.ok(box.querySelector(".whisper .q"));
+    box.querySelector("#session-mode").click();
+    assert.ok(box.querySelector("#free-topic"));
+    assert.equal(w.eval("S.asked.length"), 0);
+  } finally { await a.close(); }
+});

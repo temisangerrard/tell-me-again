@@ -201,3 +201,8 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 .owntell { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:8px; margin-top:18px; }
 .storiesall { margin-top:28px; }
 .first .padd { flex-wrap:wrap; } .first .padd .rel { flex:1 1 9em; }
+
+/* Keep the free-session option visible before the guided question. */
+#free-start { margin: 12px 0; }
+#session-mode { margin: 0 0 16px; }
+.whisper [hidden], .iv [hidden] { display: none !important; }
