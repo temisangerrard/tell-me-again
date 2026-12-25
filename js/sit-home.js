@@ -22,16 +22,17 @@ function applySitting(names) {
 function chooseSitting(requirePerson = false) {
   return new Promise((res) => {
     let picked = sitting ? [...sitting] : [], done = false;
-    const b = $(`<div><h2>Who's joining?</h2><div class="chips plist2" role="group" aria-label="Who's joining"></div>
+    const heading = requirePerson ? "Who’s telling the story?" : "Who\'s joining?";
+    const b = $(`<div><h2>${heading}</h2><div class="chips plist2" role="group" aria-label="${heading}"></div>
       <div class="padd"><input class="inp sm" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" placeholder="Add a name" aria-label="Add a name"><button class="btn" id="pa" type="button">Add</button></div>
-      <button class="cta" id="here" type="button" style="margin-top:20px">Start here</button></div>`);
+      <button class="cta" id="here" type="button" style="margin-top:20px">${requirePerson ? "Continue" : "Start here"}</button></div>`);
     const chips = b.querySelector(".chips"), inp = b.querySelector("input");
-    const draw = () => { b.querySelector("#here").disabled = requirePerson && !picked.length; chips.replaceChildren(...S.people.map((p) => { const i = picked.indexOf(p.n), c = $(`<button class="chip" type="button" aria-pressed="${i >= 0}">${esc(p.n)}${i === 0 ? " · storyteller" : ""}</button>`);
+    const draw = () => { b.querySelector("#here").disabled = requirePerson && !picked.length; chips.replaceChildren(...S.people.map((p) => { const i = picked.indexOf(p.n), c = $(`<button class="chip" type="button" aria-pressed="${i >= 0}">${esc(p.n)}${i === 0 ? (requirePerson ? " (storyteller)" : " · storyteller") : ""}</button>`);
       c.onclick = () => { picked = i >= 0 ? picked.filter((x) => x !== p.n) : [...picked, p.n].slice(0, 3); draw(); }; return c; })); };
     const add = () => { const n = inp.value.trim(); if (!n) return; if (!S.people.some((p) => p.n.toLowerCase() === n.toLowerCase())) S.people.push({ n, born: "" }); if (picked.length < 3 && !picked.includes(n)) picked.push(n); inp.value = ""; save(); draw(); inp.focus(); };
     b.querySelector("#pa").onclick = add; inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
     const apply = () => applySitting(picked);
-    const close = sheet("Who's joining?", b);
+    const close = sheet(heading, b);
     b.querySelector("#here").onclick = () => { apply(); done = true; close(); res(true); };
     new MutationObserver((_, ob) => { if (!document.body.contains(b)) { ob.disconnect(); if (!done) res(false); } }).observe(document.body, { childList: true, subtree: true });
     draw(); inp.focus();
@@ -81,7 +82,7 @@ function renderSitHome(box, msg) {
   if (msg) box.append($(`<p class="hint" role="status" style="margin-top:10px">${esc(msg)}</p>`));
   if (inAppBrowser()) box.append($(`<p class="err" style="margin-top:10px">${esc(micMessage())}</p>`)); // Instagram, Facebook: say so before they try to record
 
-  const start = $(`<button class="btn wide" id="free-start" type="button">Start a session</button>`);
+  const start = $(`<button class="cta" id="free-start" type="button">Start a session</button>`);
   start.onclick = () => beginSitting(box, null, null, false, true);
   box.append(start);
   const others = order.filter((x) => x.p.rel !== SELF);

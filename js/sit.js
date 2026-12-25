@@ -108,17 +108,18 @@ function renderSitting(box, msg) {
   const solo = !!(selfPerson() && sitting && sitting[0] === selfPerson().n), START = freeSession ? "Start recording" : solo ? "Start talking" : "Start the interview";
   const back = $(`<button class="btn gback" type="button">‹ Stories</button>`);
   back.onclick = () => { if (live) return; sitting = null; pinnedQ = null; renderSit(box); };
-  box.replaceChildren(back, $(`<h1 class="title">${solo ? "Your story" : S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
+  box.replaceChildren(back, $(`<h1 class="title">${freeSession ? (solo ? "Your story" : (S.seats[1] ? `${esc(S.seats[1])}’s story` : "Record a story")) : solo ? "Your story" : S.seats[1] && S.seats[1] !== "Storyteller" ? `Asking ${esc(S.seats[1])}` : "Ask a question"}</h1>`));
+  const mode = $(`<button class="btn wide" id="session-mode" type="button">${freeSession ? "Use suggested questions" : "Ask your own question"}</button>`);
+  if (!freeSession) box.append(mode);
   // The table: you at the bottom, the storyteller across from you, witnesses either side, the question in the middle.
-  const table = $(`<div class="table" role="group" aria-label="Who is at the table"></div>`);
+  const table = $(`<div class="${freeSession ? "open-session" : "table"}" role="group" aria-label="${freeSession ? "Recording setup" : "Who is at the table"}"></div>`);
   const seatEls = [0, 1, 2, 3].map((i) => {
     const who = S.seats[i];
     const el = $(`<div class="seat ${SEAT_CLS[i]} ${who ? "on" : ""}"><div class="av" aria-hidden="true" style="--tint:${tintFor(who || "")}">${who ? esc(initial(who)) : "+"}</div><div class="role">${ROLES[i]}</div><div class="nm"${who ? ` title="${esc(who)}"` : ""}>${who ? esc(who) : "Empty chair"}</div></div>`);
-    if (i && (who || i === 1)) table.append(el); return el; // the storyteller and anyone listening; not you, you're holding the phone
+    if (!freeSession && i && (who || i === 1)) table.append(el); return el; // the storyteller and anyone listening; not you, you're holding the phone
   });
   const q = freeSession ? null : nextQuestion(), ch = q && CHAPTERS.find((c) => c.id === q.c), fu = q ? (q.f && q.f.length ? q.f : FOLLOWUPS.slice(0, 3)) : [];
   const w = $(`<div class="whisper">
-    <button class="btn wide" id="session-mode" type="button">${freeSession ? "Use suggested questions" : "Ask your own question"}</button>
     ${freeSession ? `<label class="field"><span class="lbl">Question or topic (optional)</span><input class="inp sm" id="free-topic" type="text" maxlength="200" autocomplete="off"></label>` : `${q ? `<small>${esc(ch ? ch.label : "")}</small>` : ""}
     <div class="q">${q ? esc(q.q) : "That's every question we have for these topics. Add more topics under Family."}</div>`}
     ${q && q.tip && !solo ? `<p class="tip">${esc(q.tip)}</p>` : ""}
@@ -127,13 +128,13 @@ function renderSitting(box, msg) {
     ${q ? `<p class="hint" id="fuh">${solo ? "If you get stuck" : "If they go quiet"}</p><div class="fus" role="group" aria-labelledby="fuh"></div>` : ""}
     <button class="cta" id="rec" type="button">${START}</button>
     <p class="rs" id="rs" role="status"></p>
-    <div class="row2"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${freeSession ? " hidden" : q ? "" : " disabled"}>Skip this question</button></div></div>`);
+    <div class="row2${freeSession ? " open-session-actions" : ""}"><button class="btn" id="wr" type="button">Write it instead</button><button class="btn skip" id="skip" type="button"${freeSession ? " hidden" : q ? "" : " disabled"}>Skip this question</button></div></div>`);
   fu.forEach((t) => { const c = $(`<button class="fu" type="button" aria-pressed="false">${esc(t)}</button>`); c.onclick = () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") !== "true"); w.querySelector(".fus").append(c); });
   const topic = w.querySelector("#free-topic"); if (topic) { topic.value = freeTopic; topic.oninput = () => { freeTopic = topic.value; }; }
-  w.querySelector("#session-mode").onclick = () => { if (live || w.querySelector("#rec").disabled) return; freeSession = !freeSession; renderSitting(box); };
+  mode.onclick = () => { if (live || w.querySelector("#rec").disabled) return; freeSession = !freeSession; renderSitting(box); };
   w.querySelector("#skip").onclick = () => { if (q) { S.asked.push(q.q); save(); renderSitting(box); } };
   w.querySelector("#wr").onclick = async () => { if (live) return; const c = await writeStory({ who: S.seats[1] || "Storyteller", q: freeSession ? freeTopic.trim() : q ? q.q : "" }); if (!c || !box.isConnected) return; if (q) S.asked.push(q.q); save(); renderSitting(box, "Story saved on this device."); };
-  table.append(w); box.append(table);
+  table.append(w); box.append(table); if (freeSession) box.append(mode);
 
   const rec = w.querySelector("#rec"), rs = w.querySelector("#rs"), skip = w.querySelector("#skip"), role = seatEls[1].querySelector(".role");
   rs.textContent = msg || "";
@@ -158,7 +159,7 @@ function renderSitting(box, msg) {
     const who = S.seats[1] || "Storyteller", made = await runInterview(stream, who, first, isFree);
     if (!box.isConnected) return;
     if (made.length && (await afterInterview(box, made))) return;
-    renderSitting(box, made.length ? `Saved ${made.length} ${made.length === 1 ? "recording" : "recordings"} on this device. You'll find them under Recorded.` : "Nothing was kept. Answers under a few seconds are treated as skips.");
+    renderSitting(box, made.length ? `Saved ${made.length} ${made.length === 1 ? "recording" : "recordings"} on this device. You'll find them under Recorded.` : isFree ? "Recording was too short to save." : "Nothing was kept. Answers under a few seconds are treated as skips.");
     if (S.consent.transcribe && S.autoTx) made.forEach((id) => { const c = clips.find((x) => x.id === id), li = c && [...document.querySelectorAll(".clips li")].find((x) => x.querySelector("audio") && x.querySelector("audio").src === c.url); if (li && li._run) li._run(); });
   };
 

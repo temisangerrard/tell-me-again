@@ -21,3 +21,11 @@ jobs:
           trap 'kill "$server"' EXIT
           for i in {1..10}; do curl -fsS http://localhost:8787/ >/dev/null && break; sleep 1; done
           node test/free-session.browser.cjs
+
+      - name: Upload phone-width previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: free-session-previews
+          path: test-output/*.png
+          if-no-files-found: ignore

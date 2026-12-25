@@ -204,5 +204,11 @@ select.inp { appearance:none; padding-right:28px; background:transparent; border
 
 /* Keep the free-session option visible before the guided question. */
 #free-start { margin: 12px 0; }
-#session-mode { margin: 0 0 16px; }
-.whisper [hidden], .iv [hidden] { display: none !important; }
+#free-start ~ .nextup .cta { background: var(--surface2); color: var(--text); }
+#session-mode { margin: 12px 0; }
+.open-session { margin: 24px 0 0; }
+.open-session .whisper { padding: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.open-session .field { margin: 0 0 18px; }
+.open-session .rs:empty { display: none; }
+.open-session-actions { display: block; margin-top: 12px; }
+.open-session-actions .btn { width: 100%; }
