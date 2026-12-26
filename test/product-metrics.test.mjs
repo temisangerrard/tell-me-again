@@ -74,7 +74,8 @@ test("event endpoint is bounded, same-origin, consent-versioned and supports wit
 test("guest measurement sends nothing before positive consent, omits credentials and stops/deletes on withdrawal",async()=>{
   const a=app();try{
     await a.ready;const {w}=a,calls=[];
-    w.fetch=async(url,opts)=>{calls.push({url,opts});return{ok:true}};
+    w.fetch=async(url,opts)=>{if(url==="/api/me")return{ok:false,status:401};calls.push({url,opts});return{ok:true}};
+    await w.eval("refreshAccount()");assert.equal(w.eval("metricsIdentityReady"),true);
     w.eval('measure("story_saved")');await w.eval("usageQueue");assert.equal(calls.length,0);
     assert.ok(w.document.querySelector("#go"),"guest start works despite no consent");
     w.eval('setUsageConsent(true); measure("story_saved")');await w.eval("usageQueue");
