@@ -38,8 +38,7 @@ If the provider retains any accessible audio, name or content beyond servicing t
 real time, disclose the corresponding Audio Data, User Content, and name/contact/related categories
 as collected, not used for tracking, under App Functionality. Do not select “Data Not Collected”
 solely from a code audit: Apple's definition depends on the processor's actual retention.
-App's manifest declares no tracking, no collected data, local UserDefaults and file-metadata
-reasons; adjust it and the listing if processor verification changes the conclusion.
+The app manifest declares no tracking, technical diagnostics (request rate-limiting and operational security), local UserDefaults and file-metadata reasons. The diagnostic records have no account association in the native client. Confirm actual Cloudflare metadata, linking and retention in the privacy questionnaire.
 
 Age rating: complete Apple's actual questionnaire (no default answer inferred).
 Recording consent requires persons 16+ or a parent/guardian agreement and presence; check

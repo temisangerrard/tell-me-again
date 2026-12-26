@@ -23,7 +23,7 @@ final class InterviewSession: ObservableObject {
         let iv = store.interview(id)
         plan = QuestionPlan(bank: .shared, rel: iv?.storyteller.rel)
         if let person = iv?.storyteller { plan.asked = store.answeredQuestionIDs(for: person) }
-        question = iv.map { store.nextQuestion(for: $0.storyteller) } ?? plan.next(answered: answerCount)
+        question = iv.map { store.nextQuestion(for: $0.storyteller) } ?? plan.next(answered: plan.asked.count)
         recorder.onInterrupted = { [weak self] in Task { await self?.stop() } }
     }
 
@@ -94,12 +94,12 @@ final class InterviewSession: ObservableObject {
     func nextQuestion() {
         answered = false
         if freeMode { customPrompt = ""; return }
-        question = plan.next(answered: interview?.savedAnswers.filter { $0.questionID != nil }.count ?? 0)
+        question = plan.next(answered: plan.asked.count)
     }
 
     func anotherQuestion() {
         if let q = question { plan.markSkipped(q) }
-        question = plan.next(answered: answerCount)
+        question = plan.next(answered: plan.asked.count)
     }
 }
 

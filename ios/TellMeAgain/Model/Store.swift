@@ -151,6 +151,8 @@ final class Store: ObservableObject {
                     b.duration = AudioFiles.duration(of: out); b.state = .saved; recovered += 1
                 } else if !FileManager.default.fileExists(atPath: out.path) {
                     return nil // no audio was ever written
+                } else {
+                    storageError = "An unfinished recording is still on this phone. Save a backup before troubleshooting."
                 }
                 return b
             }

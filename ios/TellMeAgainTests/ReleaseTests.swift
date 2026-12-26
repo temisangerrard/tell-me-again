@@ -72,3 +72,25 @@ struct ProtectedBackupTests {
         #expect(destination.family.myName == "Fictional tester")
     }
 }
+
+#if os(iOS)
+@MainActor struct FreeSessionTests {
+    @Test func freeTakesDoNotAdvanceGuidedQuestionDepth() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = Store(root: root)
+        let person = Person(name: "Fictional storyteller", rel: "parent")
+        var iv = Interview(storyteller: person, asker: "Tester")
+        iv.answers = (0..<6).map { _ in Answer(question: "Free recording", state: .saved, text: "A memory.") }
+        #expect(store.save(iv))
+        #expect(store.answeredQuestionIDs(for: person).isEmpty)
+        let session = InterviewSession(store: store, id: iv.id, free: true)
+        session.freeMode = false
+        #expect(session.question?.d == 1)
+        session.anotherQuestion()
+        #expect(session.question?.d == 1)
+        session.nextQuestion()
+        #expect(session.question?.d == 1)
+    }
+}
+#endif
