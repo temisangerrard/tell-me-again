@@ -7,11 +7,11 @@
     "directory": ".",
     "run_worker_first": ["/api/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }, { "name": "ACCOUNTS", "class_name": "Account" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Limiter"] }, { "tag": "v3", "new_sqlite_classes": ["Account"] }, { "tag": "v4", "deleted_classes": ["Room"] }],
+  "durable_objects": { "bindings": [{ "name": "LIMITER", "class_name": "Limiter" }, { "name": "ACCOUNTS", "class_name": "Account" }, { "name": "METRICS", "class_name": "ProductMetrics" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Limiter"] }, { "tag": "v3", "new_sqlite_classes": ["Account"] }, { "tag": "v4", "deleted_classes": ["Room"] }, { "tag": "v5", "new_sqlite_classes": ["ProductMetrics"] }],
   "ai": { "binding": "AI" },
   "send_email": [{ "name": "EMAIL" }],
   "routes": [{ "pattern": "tellagain.app", "custom_domain": true }],
-  "vars": { "MAIL_DOMAIN": "tellagain.app" },
+  "vars": { "MAIL_DOMAIN": "tellagain.app", "ADMIN_EMAIL": "temisan@settley.co" },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

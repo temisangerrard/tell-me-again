@@ -24,7 +24,7 @@ Adults who want to learn more about their parents, grandparents and siblings, an
 - Audio is sent for transcription only after the person says yes, and is not kept.
 - Written text is sent to an AI helper for family lore only after a separate yes, and is not kept.
 - An account is optional. It only holds an email address, used for sign-in codes.
-- No advertising, no tracking tools and no analytics cookies.
+- No advertising or third-party tracking. Optional first-party usage counts are collected only with consent; no analytics cookies or family content.
 - Full notice inside the app under Family, then "Read the privacy notice".
 
 ## Cost and platform

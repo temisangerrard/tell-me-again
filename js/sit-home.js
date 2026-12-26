@@ -118,7 +118,8 @@ function renderSitHome(box, msg) {
 }
 function homeTail(box, msg) {
   if (loreOn()) { const lore = loreSection(box, (m) => renderSitHome(box, m || msg)); if (lore) box.append(lore); } // switched on under Family: what keeps coming up, and who to ask next
-  const lib = storyLibrary(box); if (lib) box.append(lib); // one story per interview, plus stories typed in
+  const lib = storyLibrary(box); if (lib) box.append(lib);
+  const acct=accountNudge(); if(acct)box.append(acct); // one story per interview, plus stories typed in
 }
 // Your own stories: the question is for you, an old photo is one tap away, and anyone else you'd ask sits just below.
 function selfHome(box, others, count, msg) {

@@ -21,7 +21,12 @@ function renderFamily(box) {
     const out = $(`<button class="btn" type="button" style="margin-top:12px">Sign out</button>`); out.onclick = async () => { if (await signOut(false)) toLanding(); else note.textContent = "Couldn't reach the server, so you're still signed in. Try again when you're online."; };
     const dl = $(`<button class="btn danger" type="button" style="margin-top:8px">Delete my account</button>`); dl.onclick = async () => { if (confirm("Delete your account? We remove your email from our records. Your family and stories stay on this phone.")) { if (await signOut(true)) toLanding(); else note.textContent = "Couldn't reach the server. Try again when you're online."; } };
     acct.append(out, $(`<br>`), dl, note);
+    if(account.owner){const dashboard=$('<button class="btn" type="button">Product dashboard</button>');dashboard.onclick=()=>ownerDashboard(acct);acct.append(dashboard);}
+  } else {
+    const acct=$('<section class="fam"><h2 class="sec">Account</h2><button class="btn" type="button">Continue with email</button><p class="para">Optional. Stories stay on this device.</p></section>');
+    acct.querySelector("button").onclick=()=>authScreen();box.append(acct);
   }
+  box.append(usageSettings());
 
   const look = sec("How it looks"); // near the top, where someone who needs it will find it
   chipGroup(look, "Look", LOOKS.map(([k, n]) => [k, n]), (id) => lookNow() === id, (id) => { setLook(id); drawSw(); });

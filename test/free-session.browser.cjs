@@ -48,4 +48,5 @@ fs.mkdirSync("test-output", {recursive:true});
     assert.deepEqual(posts, []); assert.deepEqual(errors, []);
     console.log("390px: free session, custom topic, consent, microphone capture, local persistence, no POST.");
   } finally { await browser.close(); }
+  require("node:child_process").execFileSync(process.execPath, ["test/product-metrics.browser.cjs"], {stdio:"inherit",env:process.env});
 })().catch(e => { console.error(e); process.exit(1); });

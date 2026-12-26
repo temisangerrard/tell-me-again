@@ -213,20 +213,20 @@ function magazineSheet() {
 
 function publicationPreview(html, label = "Family magazine") {
   const preview = $(`<div><h2>${label}</h2><iframe title="${label} preview" sandbox="" style="width:100%;height:55vh;border:1px solid var(--line);margin:20px 0"></iframe><button class="cta" type="button">Print / Save PDF</button><button class="btn" type="button" style="width:100%;margin-top:12px">Download ${label === "Book" ? "book" : "magazine"}</button><p class="err" role="status"></p></div>`);
-  preview.querySelector("iframe").srcdoc = html;
+  preview.querySelector("iframe").srcdoc = html; measure("book_previewed");
   const closePreview = sheet(label, preview); preview.append(closeBtn(closePreview));
   const file = `${(famName(S.name) || "family").replace(/[^\p{L}\p{N}]+/gu, "-")}-stories.html`, blob = new Blob([html], { type: "text/html" });
-  preview.querySelector(".btn").onclick = () => downloadFile(blob, file);
+  preview.querySelector(".btn").onclick = () => { downloadFile(blob, file); measure("book_downloaded"); };
   const share = $(`<button class="btn" type="button" style="width:100%;margin-top:12px">Share with the family</button>`); preview.querySelector(".btn").before(share);
   share.onclick = async () => { // the whole book as one file they can open on any phone; a download where sharing isn't offered
     const f = typeof File === "function" ? new File([blob], file, { type: "text/html" }) : null;
-    try { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: `The ${famName(S.name) || "family"} stories` }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-    downloadFile(blob, file);
+    try { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: `The ${famName(S.name) || "family"} stories` }); measure("book_shared"); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    downloadFile(blob, file); measure("book_downloaded");
   };
   preview.querySelector(".cta").onclick = () => {
     const publication = window.open("", "_blank");
     if (!publication) { preview.querySelector(".err").textContent = "Allow pop-ups to print the book, or download it and print from your browser."; return; }
-    publication.opener = null; publication.document.write(html); publication.document.close();
+    measure("print_requested"); publication.opener = null; publication.document.write(html); publication.document.close();
     publication.focus(); Promise.all([...publication.document.images].map(img => img.decode().catch(() => {}))).then(() => publication.document.fonts.ready).then(() => publication.print());
   };
 }

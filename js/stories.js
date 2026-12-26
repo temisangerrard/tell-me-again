@@ -58,7 +58,7 @@ function writeStory({ who, q, photo: wantPhoto } = {}) {
       const text = wt.value.trim(), at = Date.now();
       const c = { id: crypto.randomUUID ? crypto.randomUUID() : at + "-" + Math.random().toString(36).slice(2, 6), q: wq.value.trim() || (photo ? PHOTO_Q : "Free story"), who, at, dur: 0, blob: new Blob([], { type: "audio/webm" }), text, tx: "typed", txAt: at, ...(photo ? { photo } : {}) };
       const live = withUrls(c);
-      try { await saveClip(live); } catch { live._unsaved = true; }
+      try { await saveClip(live); measure("story_saved"); } catch { live._unsaved = true; }
       clips.unshift(live); S.told++; save(); finish(live);
     };
     if (wantPhoto) wp.click(); else wt.focus();

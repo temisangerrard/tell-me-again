@@ -1,7 +1,7 @@
 "use strict";
 // App shell: tabs, header, wipe
 async function wipeAll() {
-  stopLive(); await cancelClipEdits(); clips.forEach(dropUrls); clips = [];
+  setUsageConsent(false); stopLive(); await cancelClipEdits(); clips.forEach(dropUrls); clips = [];
   try { await idbDo("readwrite", (st) => st.clear()); } catch {}
   try { localStorage.removeItem(KEY); } catch {}
   S = fresh(); tabNow = "sit"; render(); window.scrollTo(0, 0);

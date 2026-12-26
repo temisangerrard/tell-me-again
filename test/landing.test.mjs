@@ -14,7 +14,7 @@ test("the landing leads with the real magazine pages, in five short sections, an
   assert.match(d.querySelector(".lp-sample").textContent, /made up/, "the sample family is said to be made up");
   assert.doesNotMatch(d.body.textContent, /Ludo|Ayo|Whot|How it was built/, "no games, no build log");
   assert.equal(d.querySelectorAll(".ch3d").length, 0, "no clay characters");
-  assert.equal(d.getElementById("si"), null, "no sign-in until an account holds something");
+  assert.ok(d.getElementById("si"), "optional account entry, never a guest gate");
   assert.equal(d.getElementById("th"), null, "the theme follows the phone");
   for (const id of ["go", "go2", "pvl", "restore-welcome"]) assert.ok(d.getElementById(id), `#${id} is there`);
   assert.ok(d.querySelectorAll(".faq details").length >= 4, "the questions are still answered");

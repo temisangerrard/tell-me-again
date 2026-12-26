@@ -18,7 +18,7 @@ function segmentRecorder(stream, { who, method = "in-person", onSaved, onError, 
     const blob = new Blob(rec._chunks, { type: rec.mimeType });
     const clip = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2, 6)), q: rec._q || "Free story", who: typeof who === "function" ? who() : who, at: rec._t0, dur, blob, recordingConsent: { method, at: rec._t0 }, ...(sid ? { sid } : {}) };
     let kept = true; if (!DEV.has("data")) { try { await idbDo("readwrite", (st) => st.put(clip)); } catch { kept = false; } }
-    if (!kept) keptAll = false;
+    if (!kept) keptAll = false; else measure("story_saved");
     clips.unshift({ ...clip, url: URL.createObjectURL(blob), _unsaved: !kept }); S.told++; save(); made.push(clip.id);
     if (onSaved) onSaved(clip);
   };
