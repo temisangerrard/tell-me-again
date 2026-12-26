@@ -38,7 +38,9 @@ struct HomeView: View {
                 .navigationTitle("Stories")
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("Tell your own", systemImage: "square.and.pencil") { tellOwn = true }
+                        if store.canCreate {
+                            Button("Tell your own", systemImage: "square.and.pencil") { tellOwn = true }
+                        }
                     }
                 }
                 .navigationDestination(for: Route.self) { route in
@@ -67,7 +69,17 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var systemTextSize
 
     @ViewBuilder private var nextUp: some View {
-        if let p = store.family.people.first(where: { !$0.isSelf }) ?? store.family.people.first,
+        if !store.canCreate, let account = store.account {
+            NavigationLink {
+                SignInView(account: account, dismissOnSuccess: true)
+            } label: {
+                Label("Sign in to start a session", systemImage: "person.crop.circle")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14))
+            }
+        } else if let p = store.family.people.first(where: { !$0.isSelf }) ?? store.family.people.first,
            let q = store.nextQuestion(for: p) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
@@ -105,6 +117,7 @@ struct HomeView: View {
     }
 
     private func begin(_ person: Person, free: Bool = false) {
+        guard store.canCreate else { return }
         guard let id = store.startInterview(teller: person, myName: store.family.myName) else {
             path.append(.newInterview(mine: person.isSelf, free: free)); return
         }

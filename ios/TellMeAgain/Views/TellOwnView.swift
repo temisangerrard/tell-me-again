@@ -32,7 +32,7 @@ struct TellOwnView: View {
                 if words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil && !loadingPhoto {
                     Section {
                         Button { record() } label: { Label("Record instead", systemImage: "mic") }
-                            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(!store.canCreate || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
                 if let error { Text(error).foregroundStyle(Theme.danger) }
@@ -42,7 +42,7 @@ struct TellOwnView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(loadingPhoto || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil))
+                        .disabled(!store.canCreate || loadingPhoto || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil))
                 }
             }
             .onAppear { name = store.family.myName }
@@ -62,6 +62,7 @@ struct TellOwnView: View {
     }
 
     private func save() {
+        guard store.canCreate else { error = AccountError.invalidSession.localizedDescription; return }
         store.family.myName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do { let id = try store.saveOwnStory(title: title, text: words, photo: photo); saved(id, false) }
         catch { self.error = error.localizedDescription }

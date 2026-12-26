@@ -19,12 +19,13 @@ extension Store {
     func ensureWritingAllowed(_ id: UUID) throws {
         try Task.checkCancellation()
         guard interview(id) != nil else { throw CancellationError() }
+        guard canCreate else { throw AccountError.invalidSession }
         guard consent.canWriteUp else { throw WritingError.consentRequired }
     }
 
     /// Owned by the library, so navigation never abandons a draft or a names check.
     func beginWriting(_ id: UUID) {
-        guard consent.canWriteUp, writingTasks[id] == nil else { return }
+        guard canCreate, consent.canWriteUp, writingTasks[id] == nil else { return }
         writing[id] = .working("Getting ready")
         writingTasks[id] = Task { [weak self] in
             guard let self else { return }

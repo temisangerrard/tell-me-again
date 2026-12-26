@@ -110,7 +110,7 @@ struct NewInterviewView: View {
         return Person(name: n, rel: newRel, birthYear: Int(birthYear), grewUp: grewUp.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    private var ready: Bool { !trimmedMe.isEmpty && (mine || teller != nil) }
+    private var ready: Bool { store.canCreate && !trimmedMe.isEmpty && (mine || teller != nil) }
 
     private func begin() {
         let id = mine ? store.startOwnInterview(myName: trimmedMe) : teller.flatMap { store.startInterview(teller: $0, myName: trimmedMe) }

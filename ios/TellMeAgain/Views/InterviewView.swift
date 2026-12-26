@@ -45,6 +45,7 @@ final class InterviewSession: ObservableObject {
     }
 
     private func start() async {
+        guard store.canCreate else { error = AccountError.invalidSession.localizedDescription; return }
         guard var iv = interview, iv.allowed == true else { return }
         error = nil
         let prompt = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
