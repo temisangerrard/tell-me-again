@@ -20,3 +20,7 @@ AGENTS.md
 # Internal implementation plans
 docs
 tools
+
+# Native app source, build output and private repository workflows are not web assets.
+ios
+.github

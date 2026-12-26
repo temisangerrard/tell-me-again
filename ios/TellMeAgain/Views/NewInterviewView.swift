@@ -5,6 +5,7 @@ struct NewInterviewView: View {
     @EnvironmentObject private var store: Store
     @Binding var path: [Route]
     let mine: Bool
+    var free = false
 
     @State private var myName = ""
     @State private var chosen: Person?
@@ -120,7 +121,7 @@ struct NewInterviewView: View {
             store.updatePerson(iv.storyteller)
         }
         path.removeLast()
-        path.append(.interview(id))
+        path.append(.interview(id, free: free))
     }
 }
 

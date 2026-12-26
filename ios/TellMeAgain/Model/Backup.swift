@@ -3,6 +3,7 @@ import Foundation
 /// One portable, local file, including audio. Paths are validated before anything touches the current library.
 struct LibraryBackup: Codable {
     struct File: Codable { var path: String; var data: Data }
+    static let maximumFileBytes = 350_000_000
     var version = 1
     var madeAt: Date
     var files: [File]
@@ -65,7 +66,7 @@ extension Store {
         lastBackup = date
         backedUpRevisions = revisions ?? Dictionary(uniqueKeysWithValues: library.compactMap { iv in iv.revision.map { (iv.id.uuidString, $0.uuidString) } })
         if let data = try? JSONEncoder.iso.encode(BackupStatus(date: date, revisions: backedUpRevisions)) {
-            try? data.write(to: root.appendingPathComponent("backup-date.json"), options: .atomic)
+            try? LibraryDisk.write(data, to: root.appendingPathComponent("backup-date.json"))
         }
     }
 
@@ -74,16 +75,24 @@ extension Store {
         try backup.validate()
         let fm = FileManager.default
         let stage = root.deletingLastPathComponent().appendingPathComponent("restore-" + UUID().uuidString)
-        try fm.createDirectory(at: stage, withIntermediateDirectories: true)
+        try LibraryDisk.createDirectory(stage, excludeFromBackup: true)
+        try LibraryDisk.createDirectory(stage.appendingPathComponent("interviews"))
         defer { try? fm.removeItem(at: stage) }
         for file in backup.files {
             let url = stage.appendingPathComponent(file.path)
-            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try file.data.write(to: url, options: .atomic)
+            try LibraryDisk.createDirectory(url.deletingLastPathComponent())
+            if file.path == "family.json" {
+                // Withdraw consent on disk BEFORE the library becomes active, even if the app closes mid-restore.
+                var family = try JSONDecoder.iso.decode(FamilyDisk.self, from: file.data)
+                family.consent.withdraw()
+                try LibraryDisk.write(JSONEncoder.iso.encode(family), to: url)
+            } else {
+                try LibraryDisk.write(file.data, to: url)
+            }
         }
         _ = try fm.replaceItemAt(root, withItemAt: stage)
+        try LibraryDisk.createDirectory(root, excludeFromBackup: true)
         load()
-        consent.withdraw() // a restored library never silently grants network consent
         lastBackup = nil
         backedUpRevisions = [:]
     }

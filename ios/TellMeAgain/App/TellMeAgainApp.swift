@@ -12,6 +12,9 @@ struct TellMeAgainApp: App {
                 .environmentObject(store)
                 .tint(Theme.accentText)
                 .onAppear { store.recoverUnfinishedTakes() }
+                .alert("Library", isPresented: Binding(get: { store.storageError != nil }, set: { if !$0 { store.storageError = nil } })) {
+                    Button("OK") { store.storageError = nil }
+                } message: { Text(store.storageError ?? "") }
         }
     }
 }

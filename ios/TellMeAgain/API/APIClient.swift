@@ -43,10 +43,26 @@ enum APIError: LocalizedError, Equatable {
     }
 }
 
+/// Sensitive content never follows an HTTP redirect. Keep network cookies and caches out of this app.
+private final class NoRedirect: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 /// Talks to the live Tell Me Again API. Audio goes up for transcription and only the words come back; nothing is kept there.
 struct APIClient {
     var base = URL(string: "https://tellagain.app")!
-    var session: URLSession = .shared
+    private static let privateSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+    }()
+    var session: URLSession = privateSession
 
     /// Like JavaScript's encodeURIComponent, which the server decodes with decodeURIComponent.
     static func encodeURIComponent(_ s: String) -> String {

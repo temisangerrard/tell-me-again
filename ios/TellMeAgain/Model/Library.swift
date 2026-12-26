@@ -74,20 +74,21 @@ extension Store {
         upsertPerson(me)
         var iv = Interview(storyteller: me, asker: "")
         iv.story = Story(title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Untitled story" : title, text: body, quote: "", edited: true)
-        try FileManager.default.createDirectory(at: dir(iv.id), withIntermediateDirectories: true)
-        if let photo { try photo.write(to: dir(iv.id).appendingPathComponent("photo.jpg"), options: .atomic); iv.photoFile = "photo.jpg" }
-        save(iv)
+        try LibraryDisk.createDirectory(dir(iv.id))
+        if let photo { try LibraryDisk.write(photo, to: dir(iv.id).appendingPathComponent("photo.jpg")); iv.photoFile = "photo.jpg" }
+        guard save(iv) else { throw LibraryError.storage }
         return iv.id
     }
 }
 
 enum LibraryError: LocalizedError {
-    case emptyStory, nameRequired, invalidBackup
+    case emptyStory, nameRequired, invalidBackup, storage
     var errorDescription: String? {
         switch self {
         case .emptyStory: return "Add some words or a photo to save this story."
         case .nameRequired: return "Add your first name to save your story."
-        case .invalidBackup: return "This backup couldn't be opened. Choose a Tell Me Again backup."
+        case .invalidBackup: return "This backup couldn't be opened. Choose a Tell Me Again iPhone backup."
+        case .storage: return "This story couldn't be saved. Free some space and try again."
         }
     }
 }

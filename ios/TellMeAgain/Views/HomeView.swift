@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum Route: Hashable {
-    case newInterview(mine: Bool)
-    case interview(UUID)
+    case newInterview(mine: Bool, free: Bool = false)
+    case interview(UUID, free: Bool = false)
     case story(UUID)
 }
 
@@ -43,8 +43,8 @@ struct HomeView: View {
                 }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
-                    case .newInterview(let mine): NewInterviewView(path: $path, mine: mine)
-                    case .interview(let id): InterviewView(store: store, id: id, path: $path)
+                    case .newInterview(let mine, let free): NewInterviewView(path: $path, mine: mine, free: free)
+                    case .interview(let id, let free): InterviewView(store: store, id: id, path: $path, free: free)
                     case .story(let id): StoryView(id: id)
                     }
                 }
@@ -88,25 +88,27 @@ struct HomeView: View {
                 ProgressView(value: Double(done), total: Double(max(1, total))).tint(Theme.accentText)
                     .accessibilityLabel("Questions answered").accessibilityValue("\(done) of \(total)")
                 Text("\(done) of \(total) questions answered").font(.caption).foregroundStyle(Theme.muted)
+                Button("Start a session") { begin(p, free: true) }.buttonStyle(PrimaryButtonStyle())
                 Button(p.isSelf ? "Record your answer" : "Ask \(p.name)") { begin(p) }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(SecondaryButtonStyle())
             }
             .padding(20)
             .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 16))
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Whose stories are we keeping?").font(Theme.display(32)).accessibilityAddTraits(.isHeader)
-                Button("Ask someone") { path.append(.newInterview(mine: false)) }.buttonStyle(PrimaryButtonStyle())
+                Button("Start a session") { path.append(.newInterview(mine: false, free: true)) }.buttonStyle(PrimaryButtonStyle())
+                Button("Ask someone") { path.append(.newInterview(mine: false)) }.buttonStyle(SecondaryButtonStyle())
                 Button("Tell your own") { tellOwn = true }.buttonStyle(SecondaryButtonStyle())
             }
         }
     }
 
-    private func begin(_ person: Person) {
+    private func begin(_ person: Person, free: Bool = false) {
         guard let id = store.startInterview(teller: person, myName: store.family.myName) else {
-            path.append(.newInterview(mine: person.isSelf)); return
+            path.append(.newInterview(mine: person.isSelf, free: free)); return
         }
-        path.append(.interview(id))
+        path.append(.interview(id, free: free))
     }
 }
 

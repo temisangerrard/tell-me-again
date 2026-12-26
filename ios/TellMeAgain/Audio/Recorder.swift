@@ -38,7 +38,7 @@ final class Recorder: NSObject, ObservableObject {
         #endif
         let r = try await Task.detached { () throws -> AVAudioRecorder in
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetoothHFP])
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true)
             let r = try AVAudioRecorder(url: url, settings: AudioFiles.recordSettings)
             r.isMeteringEnabled = true

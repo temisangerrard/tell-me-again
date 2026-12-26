@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     targets: [
         .target(name: "TellMeAgain", path: "TellMeAgain",
-                exclude: ["App", "Design", "Views", "Audio/Recorder.swift", "Assets.xcassets", "Resources"],
+                exclude: ["App", "Design", "Views", "Audio/Recorder.swift", "Assets.xcassets", "Resources", "PrivacyInfo.xcprivacy"],
                 sources: ["Model", "API", "Audio"]),
         .testTarget(name: "TellMeAgainTests", dependencies: ["TellMeAgain"], path: "TellMeAgainTests"),
     ]

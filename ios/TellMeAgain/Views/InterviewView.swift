@@ -7,6 +7,8 @@ final class InterviewSession: ObservableObject {
     @Published private(set) var answered = false
     @Published private(set) var saving = false
     @Published var error: String?
+    @Published var freeMode: Bool
+    @Published var customPrompt = ""
     let recorder = Recorder()
 
     private let store: Store
@@ -14,9 +16,10 @@ final class InterviewSession: ObservableObject {
     private var plan: QuestionPlan
     private var current: Answer?
 
-    init(store: Store, id: UUID) {
+    init(store: Store, id: UUID, free: Bool = false) {
         self.store = store
         self.id = id
+        self.freeMode = free
         let iv = store.interview(id)
         plan = QuestionPlan(bank: .shared, rel: iv?.storyteller.rel)
         if let person = iv?.storyteller { plan.asked = store.answeredQuestionIDs(for: person) }
@@ -33,8 +36,8 @@ final class InterviewSession: ObservableObject {
     /// The storyteller agreed on the permission sheet and the phone let the app use the mic.
     func allow() async -> Bool {
         guard await Recorder.requestPermission() else { error = RecorderError.noPermission.errorDescription; return false }
-        if var iv = interview { iv.allowed = true; store.save(iv) }
-        return true
+        guard var iv = interview else { return false }; iv.allowed = true
+        return store.save(iv)
     }
 
     func toggle() async {
@@ -42,11 +45,13 @@ final class InterviewSession: ObservableObject {
     }
 
     private func start() async {
-        guard var iv = interview else { return }
+        guard var iv = interview, iv.allowed == true else { return }
         error = nil
-        let a = Answer(question: question?.q ?? "", questionID: question?.id)
+        let prompt = customPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        let a = freeMode ? Answer(question: prompt.isEmpty ? "Free recording" : prompt, questionID: nil) :
+            Answer(question: question?.q ?? "", questionID: question?.id)
         iv.answers.append(a)
-        store.save(iv) // on record before a sound is made, so a take survives the app being stopped
+        guard store.save(iv) else { error = "The recording could not be prepared. Free some space and try again."; return }
         do {
             try await recorder.start(to: store.rawURL(a, in: id))
             current = a
@@ -66,24 +71,30 @@ final class InterviewSession: ObservableObject {
         let raw = store.rawURL(a, in: id), out = store.audioURL(a, in: id)
         let secs: TimeInterval
         do { secs = try await Task.detached { try AudioFiles.compress(raw, to: out) }.value }
-        catch { self.error = "That answer couldn't be saved. Try recording it again."; return }
+        catch { self.error = "The answer was kept on this phone. Reopen the app to recover it."; return }
         guard var iv = interview, let i = iv.answers.firstIndex(where: { $0.id == a.id }) else { return }
         if secs < 0.5 {
             iv.answers.remove(at: i) // a tap, not an answer
-            try? FileManager.default.removeItem(at: out)
         } else {
             iv.answers[i].duration = secs
             iv.answers[i].state = .saved
-            answered = true
-            if let q = question { plan.markAsked(q) }
         }
-        store.save(iv)
+        guard store.save(iv) else {
+            error = "The recording was kept on this phone. Reopen the app to recover it."
+            return
+        }
+        if secs < 0.5 { try? FileManager.default.removeItem(at: out) }
+        else {
+            answered = true
+            if !freeMode, let q = question { plan.markAsked(q) }
+        }
         try? FileManager.default.removeItem(at: raw)
     }
 
     func nextQuestion() {
         answered = false
-        question = plan.next(answered: answerCount)
+        if freeMode { customPrompt = ""; return }
+        question = plan.next(answered: interview?.savedAnswers.filter { $0.questionID != nil }.count ?? 0)
     }
 
     func anotherQuestion() {
@@ -96,8 +107,8 @@ struct InterviewView: View {
     @StateObject private var session: InterviewSession
     @Binding var path: [Route]
 
-    init(store: Store, id: UUID, path: Binding<[Route]>) {
-        _session = StateObject(wrappedValue: InterviewSession(store: store, id: id))
+    init(store: Store, id: UUID, path: Binding<[Route]>, free: Bool = false) {
+        _session = StateObject(wrappedValue: InterviewSession(store: store, id: id, free: free))
         _path = path
     }
 
@@ -118,10 +129,21 @@ private struct InterviewBody: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    QuestionBlock(question: session.question, number: session.questionNumber, answered: session.answerCount,
-                                  name: name, mine: session.interview?.storyteller.isSelf == true,
-                                  talking: recorder.isRecording)
-                    if let q = session.question, !q.f.isEmpty {
+                    Picker("Session", selection: $session.freeMode) {
+                        Text("Free recording").tag(true)
+                        Text("Guided questions").tag(false)
+                    }.pickerStyle(.segmented).disabled(recorder.isRecording || recorder.isStarting || session.saving)
+                    if session.freeMode {
+                        Text("Record a conversation").font(Theme.display(32))
+                        TextField("Question (optional)", text: $session.customPrompt, axis: .vertical)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(recorder.isRecording || recorder.isStarting || session.saving)
+                    } else {
+                        QuestionBlock(question: session.question, number: session.questionNumber, answered: session.answerCount,
+                                      name: name, mine: session.interview?.storyteller.isSelf == true,
+                                      talking: recorder.isRecording)
+                    }
+                    if !session.freeMode, let q = session.question, !q.f.isEmpty {
                         DisclosureGroup(isExpanded: $showFollowUps) {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(q.f, id: \.self) { f in
@@ -155,12 +177,12 @@ private struct InterviewBody: View {
                 RecordButton(isRecording: recorder.isRecording, level: recorder.level, elapsed: recorder.elapsed) {
                     if session.allowed || recorder.isRecording { Task { await session.toggle() } } else { askPermission = true }
                 }
-                .disabled(session.saving || recorder.isStarting || (session.question == nil && !recorder.isRecording))
+                .disabled(session.saving || recorder.isStarting || (!session.freeMode && session.question == nil && !recorder.isRecording))
 
                 Group {
                     if session.answered {
-                        Button("Next question") { session.nextQuestion() }.buttonStyle(PrimaryButtonStyle())
-                    } else {
+                        Button(session.freeMode ? "Record another" : "Next question") { session.nextQuestion() }.buttonStyle(PrimaryButtonStyle())
+                    } else if !session.freeMode {
                         Button("Another question") { session.anotherQuestion() }.buttonStyle(SecondaryButtonStyle())
                     }
                 }
