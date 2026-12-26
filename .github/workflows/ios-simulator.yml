@@ -1,0 +1,56 @@
+name: Tell Me Again iOS
+on:
+  pull_request:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios-simulator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tma-ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26
+        run: |
+          set -euo pipefail
+          latest="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)"
+          test -n "$latest"
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+      - name: Native model and API tests
+        working-directory: ios
+        run: swift test
+      - name: Release build, unsigned
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/TellMeAgain.xcodeproj -scheme TellMeAgain -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/tma-release" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/tma-release/Build/Products/Release-iphonesimulator/TellMeAgain.app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          /usr/libexec/PlistBuddy -c 'Print :NSPrivacyTracking' "$app/PrivacyInfo.xcprivacy" | grep -qx false
+      - name: Simulator model, PDF and view snapshots
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl list devices available -j | python3 -c 'import json, sys; ds=[d for k,v in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in v if d["name"].startswith("iPhone") and d.get("isAvailable", True)]; print(next((d["udid"] for d in ds if d["name"]=="iPhone 16 Pro"), ds[0]["udid"]))')"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcodebuild test -project ios/TellMeAgain.xcodeproj -scheme TellMeAgain \
+            -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/tma-debug" -resultBundlePath "$RUNNER_TEMP/tma.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tma-ios-test-results
+          path: ${{ runner.temp }}/tma.xcresult
+          if-no-files-found: ignore
+          retention-days: 14

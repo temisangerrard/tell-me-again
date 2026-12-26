@@ -13,7 +13,7 @@ struct WriteUpConsentSheet: View {
                     Text("Write up the stories?")
                         .font(Theme.display(30, relativeTo: .title))
                         .accessibilityAddTraits(.isHeader)
-                    Text("Your audio, interview text and storyteller details go to Cloudflare to transcribe and write one story, then are discarded there. You can turn this off under Family.")
+                    Text("Your audio, interview text and storyteller details go to Cloudflare to transcribe and write one story. Cloudflare processes them for the request. You can turn this off in Family.")
                         .foregroundStyle(Theme.text)
                     Button("Privacy") { showPrivacy = true }
                         .font(.callout.weight(.semibold))

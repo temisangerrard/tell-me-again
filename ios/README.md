@@ -75,3 +75,7 @@ xcodebuild test -project ios/TellMeAgain.xcodeproj -scheme TellMeAgain \
 ```
 
 The model regressions include preservation of every book character, PDF word counts, backup/restore with audio, unsafe backup rejection, old-file compatibility, across-interview question progress, source-quote matching, consent withdrawal during transcription and deletion during a pending response.
+
+## Release candidate and App Store
+
+See [App Store release checklist](docs/app-store-release.md). Native CI executes the model/API tests, an unsigned Release build and the simulator snapshot tests. Family backups can be protected with a passphrase using AES-256-GCM and PBKDF2-SHA256 (600,000 rounds). iPhone backup files retain the existing native archive schema; web backup migration is a separate outstanding task. Save the original web backup before changing devices. Private files are excluded from automatic iOS device backup; the user chooses their own backup destination. No Apple team, profile or signing credential is stored here.

@@ -1,4 +1,7 @@
+import Combine
 import Foundation
+
+struct FamilyDisk: Codable { var family: Family; var consent: Consent }
 
 /// Everything the app keeps, as files on this phone: one folder per interview (interview.json and its recordings) and family.json.
 @MainActor
@@ -18,6 +21,8 @@ final class Store: ObservableObject {
     @Published var lastBackup: Date?
     @Published var backedUpRevisions: [String: String] = [:]
 
+    @Published var storageError: String?
+    private(set) var storageAvailable = true
     let root: URL
     var api = APIClient()
     private var loading = false
@@ -25,8 +30,17 @@ final class Store: ObservableObject {
     init(root: URL? = nil) {
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TellMeAgain", isDirectory: true)
         self.root = base
-        try? FileManager.default.createDirectory(at: interviewsDir, withIntermediateDirectories: true)
-        load()
+        do {
+            try LibraryDisk.createDirectory(base, excludeFromBackup: true)
+            try LibraryDisk.createDirectory(interviewsDir)
+            load()
+            if storageAvailable && !FileManager.default.fileExists(atPath: base.appendingPathComponent("family.json").path) {
+                saveFamily()
+            }
+        } catch {
+            storageAvailable = false
+            storageError = "Couldn't open the family library. Your existing files were kept. Reopen the app to retry."
+        }
         if let data = try? Data(contentsOf: base.appendingPathComponent("backup-date.json")) {
             if let status = try? JSONDecoder.iso.decode(BackupStatus.self, from: data) {
                 lastBackup = status.date; backedUpRevisions = status.revisions
@@ -42,12 +56,20 @@ final class Store: ObservableObject {
 
     // MARK: Files
 
-    private struct FamilyFile: Codable { var family: Family; var consent: Consent }
-
     func load() {
+        storageAvailable = true
         loading = true; defer { loading = false }
-        if let d = try? Data(contentsOf: root.appendingPathComponent("family.json")), let f = try? JSONDecoder.iso.decode(FamilyFile.self, from: d) {
-            family = f.family; consent = f.consent
+        let familyURL = root.appendingPathComponent("family.json")
+        if FileManager.default.fileExists(atPath: familyURL.path) {
+            do {
+                let f = try JSONDecoder.iso.decode(FamilyDisk.self, from: Data(contentsOf: familyURL))
+                family = f.family; consent = f.consent
+            } catch {
+                storageAvailable = false
+                storageError = "Couldn't read the family details. The original files were kept."
+            }
+        } else {
+            family = Family(); consent = Consent()
         }
         let dirs = (try? FileManager.default.contentsOfDirectory(at: interviewsDir, includingPropertiesForKeys: nil)) ?? []
         interviews = dirs.compactMap { u in
@@ -56,30 +78,46 @@ final class Store: ObservableObject {
     }
 
     private func saveFamily() {
-        guard !loading, let d = try? JSONEncoder.iso.encode(FamilyFile(family: family, consent: consent)) else { return }
-        try? d.write(to: root.appendingPathComponent("family.json"), options: .atomic)
+        guard !loading, storageAvailable else { return }
+        do {
+            try LibraryDisk.write(JSONEncoder.iso.encode(FamilyDisk(family: family, consent: consent)), to: root.appendingPathComponent("family.json"))
+        } catch { storageError = "Family details couldn't be saved. Free some space and try again." }
     }
 
     /// Writes the interview to disk at once: an answer is on record from the moment its recording starts.
-    func save(_ original: Interview) {
+    @discardableResult
+    func save(_ original: Interview) -> Bool {
+        guard storageAvailable else { return false }
         var iv = original
         iv.updatedAt = Date()
         iv.revision = UUID()
-        if let i = interviews.firstIndex(where: { $0.id == iv.id }) { interviews[i] = iv } else { interviews.insert(iv, at: 0) }
-        try? FileManager.default.createDirectory(at: dir(iv.id), withIntermediateDirectories: true)
-        if let d = try? JSONEncoder.iso.encode(iv) { try? d.write(to: dir(iv.id).appendingPathComponent("interview.json"), options: .atomic) }
+        do {
+            try LibraryDisk.createDirectory(dir(iv.id))
+            try LibraryDisk.write(JSONEncoder.iso.encode(iv), to: dir(iv.id).appendingPathComponent("interview.json"))
+            if let i = interviews.firstIndex(where: { $0.id == iv.id }) { interviews[i] = iv } else { interviews.insert(iv, at: 0) }
+            return true
+        } catch {
+            storageError = "This story couldn't be saved. Existing recordings were kept. Free some space and try again."
+            return false
+        }
     }
 
     func delete(_ id: Interview.ID) {
         cancelWriting(id)
-        try? FileManager.default.removeItem(at: dir(id))
-        interviews.removeAll { $0.id == id }
+        do {
+            if FileManager.default.fileExists(atPath: dir(id).path) { try FileManager.default.removeItem(at: dir(id)) }
+            interviews.removeAll { $0.id == id }
+        } catch { storageError = "The story couldn't be deleted. Try again." }
     }
 
     func deleteEverything() {
         cancelAllWriting()
-        try? FileManager.default.removeItem(at: root)
-        try? FileManager.default.createDirectory(at: interviewsDir, withIntermediateDirectories: true)
+        do {
+            if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
+            try LibraryDisk.createDirectory(root, excludeFromBackup: true)
+            try LibraryDisk.createDirectory(interviewsDir)
+            storageAvailable = true
+        } catch { storageError = "Couldn't delete or reopen the library. Reopen the app to check and retry."; return }
         interviews = []
         family = Family()
         consent = Consent()
@@ -93,27 +131,37 @@ final class Store: ObservableObject {
     /// An answer with no audio on disk is dropped. Returns how many takes were saved.
     @discardableResult
     func recoverUnfinishedTakes() -> Int {
+        guard storageAvailable else { return 0 }
         var saved = 0
         for var iv in interviews where iv.answers.contains(where: { $0.state == .recording }) {
+            var removable = [URL]()
+            var recovered = 0
             iv.answers = iv.answers.compactMap { a in
                 guard a.state == .recording else { return a }
                 let raw = rawURL(a, in: iv.id), out = audioURL(a, in: iv.id)
                 var b = a
-                if (try? CAFRepair.repair(raw)) != nil, let secs = try? AudioFiles.compress(raw, to: out), secs > 0.3 {
-                    b.duration = secs; b.state = .saved; saved += 1
-                } else if FileManager.default.fileExists(atPath: out.path), AudioFiles.duration(of: out) > 0.3 {
-                    b.duration = AudioFiles.duration(of: out); b.state = .saved; saved += 1 // stopped after compressing
+                if FileManager.default.fileExists(atPath: raw.path) {
+                    // Prefer the original. A compressed file left by an interruption might be only a partial take.
+                    if (try? CAFRepair.repair(raw)) != nil, let secs = try? AudioFiles.compress(raw, to: out), secs > 0.3 {
+                        b.duration = secs; b.state = .saved; recovered += 1; removable.append(raw)
+                    } else {
+                        storageError = "An unfinished recording is still on this phone. Save a backup before troubleshooting."
+                    }
+                } else if AudioFiles.duration(of: out) > 0.3 {
+                    b.duration = AudioFiles.duration(of: out); b.state = .saved; recovered += 1
+                } else if !FileManager.default.fileExists(atPath: out.path) {
+                    return nil // no audio was ever written
                 } else {
-                    try? FileManager.default.removeItem(at: out)
-                    try? FileManager.default.removeItem(at: raw)
-                    return nil
+                    storageError = "An unfinished recording is still on this phone. Save a backup before troubleshooting."
                 }
-                try? FileManager.default.removeItem(at: raw)
                 return b
             }
-            save(iv)
+            if save(iv) {
+                for url in removable { try? FileManager.default.removeItem(at: url) }
+                saved += recovered
+            }
         }
-        for iv in interviews where iv.answers.isEmpty && iv.story == nil { delete(iv.id) } // started, but nothing was ever recorded
+        for iv in interviews where iv.answers.isEmpty && iv.story == nil { delete(iv.id) }
         return saved
     }
 
@@ -141,7 +189,7 @@ final class Store: ObservableObject {
         family.myName = name
         upsertPerson(teller)
         let iv = Interview(storyteller: teller, asker: teller.isSelf ? "" : name)
-        save(iv)
+        guard save(iv) else { return nil }
         return iv.id
     }
 
@@ -161,7 +209,7 @@ final class Store: ObservableObject {
             try ensureWritingAllowed(id)
             if let i = iv.answers.firstIndex(where: { $0.id == a.id }) {
                 iv.answers[i].text = text; iv.answers[i].textSource = .ai
-                save(iv)
+                guard save(iv) else { throw LibraryError.storage }
             }
         }
         guard iv.hasWords else { throw WriteUpError.nothingHeard }
@@ -176,7 +224,7 @@ final class Store: ObservableObject {
             if !fixes.isEmpty {
                 try ensureWritingAllowed(id)
                 iv = applying(fixes, to: iv)
-                save(iv)
+                guard save(iv) else { throw LibraryError.storage }
                 family.hints = Names.addingFixes(fixes, to: family.hints)
             }
         }
@@ -187,7 +235,7 @@ final class Store: ObservableObject {
         try ensureWritingAllowed(id)
         guard !reply.story.isEmpty else { throw WriteUpError.tooLittle }
         iv.story = Story(title: reply.title.isEmpty ? (iv.savedAnswers.first?.question ?? "") : reply.title, text: reply.story, quote: reply.quote ?? "")
-        save(iv)
+        guard save(iv) else { throw LibraryError.storage }
     }
 
     func applying(_ fixes: [NameFix], to iv: Interview) -> Interview {
