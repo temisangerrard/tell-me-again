@@ -15,9 +15,9 @@ function usageId() {
   return id;
 }
 function measure(event) {
-  if (!usageAllowed() || DEV.has("data") || (account && account.owner)) return;
+  if (!usageAllowed() || DEV.has("data") || !metricsIdentityReady || account?.owner) return;
   const id=usageId(); if(!id) return;
-  usageQueue=usageQueue.then(()=>usageAllowed() && lsGet(M_ID)===id ? metricCall("POST",{id,event,version:1}) : false);
+  usageQueue=usageQueue.then(()=>usageAllowed() && metricsIdentityReady && !account?.owner && lsGet(M_ID)===id ? metricCall("POST",{id,event,version:1}) : false);
 }
 function retryUsageDeletion() {
   let pending=[]; try { pending=JSON.parse(lsGet(M_DELETE)||"[]"); } catch {}
@@ -39,7 +39,7 @@ function setUsageConsent(allow) {
   lsSet(M_DELETE,JSON.stringify([...new Set([...pending,id])]));
   retryUsageDeletion();
 }
-window.addEventListener("online",()=>{retryUsageDeletion();measure("app_open");});
+window.addEventListener("online",()=>{retryUsageDeletion();refreshAccount().then(()=>measure("app_open"));});
 
 function usageSettings() {
   const el=$(`<section class="fam usage-settings"><h2 class="sec">Help improve the app</h2>

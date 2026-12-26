@@ -6,14 +6,14 @@ const fs=require("node:fs");fs.mkdirSync("test-output",{recursive:true});
 const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- const page=await context.newPage(),events=[],errors=[];let owner=false;
+ const page=await context.newPage(),events=[],errors=[];let owner=false, delayIdentity=false;
  page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/api/**",async route=>{
   const path=new URL(route.request().url()).pathname;
   if(path==="/api/metrics"){events.push({method:route.request().method(),body:route.request().postDataJSON()});return route.fulfill({json:{ok:true}});}
   if(path==="/api/auth/start")return route.fulfill({json:{ok:true}});
   if(path==="/api/auth/verify"){owner=true;return route.fulfill({json:{user:{email:"owner@example.com",created:1,owner:true}}});}
-  if(path==="/api/me") return route.fulfill(owner?{json:{user:{email:"owner@example.com",created:1,owner:true}}}:{status:401,json:{error:"No account."}});
+  if(path==="/api/me") { if(delayIdentity) await new Promise(resolve=>setTimeout(resolve,500)); return route.fulfill(owner?{json:{user:{email:"owner@example.com",created:1,owner:true}}}:{status:401,json:{error:"No account."}}); }
   if(path==="/api/admin/metrics")return route.fulfill({json:{registered:12,since:"2026-11-27",end:"2026-12-26",counts:{app_open:15,setup_completed:8,story_saved:4,book_previewed:3,book_downloaded:2},returned:5}});
   return route.fulfill({status:404,json:{}});
  });
@@ -47,6 +47,10 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.screenshot({path:`test-output/dashboard-${theme}-${width}.png`});
  }
+ // A consenting owner who reloads must not be measured while identity is still loading.
+ const count=events.length;delayIdentity=true;await page.evaluate(()=>localStorage.setItem("tma-usage-choice-v1","yes"));
+ await page.reload();await page.waitForFunction(()=>metricsIdentityReady && account?.owner);
+ await page.waitForTimeout(100);assert.equal(events.length,count,"owner reload must not generate usage events");
  assert.deepEqual(errors,[]);console.log("Phone widths 320/390: guest capture, positive consent, withdrawal, optional OTP, owner dashboard.");
 }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

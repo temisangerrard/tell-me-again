@@ -35,11 +35,11 @@ function welcome() {
 }
 
 // The signed-in account, if there is one. Everything else still works without it; the account only holds an email address for now.
-let account = null;
-async function refreshAccount() { try { const r = await fetch("/api/me"); if (r.ok) account = (await r.json()).user; else if (r.status === 401) account = null; } catch { /* offline: keep what we knew */ } return account; }
+let account = null, metricsIdentityReady = false;
+async function refreshAccount() { metricsIdentityReady = false; try { const r = await fetch("/api/me"); if (r.ok) { account = (await r.json()).user; metricsIdentityReady = true; } else if (r.status === 401) { account = null; metricsIdentityReady = true; } } catch { /* offline: keep what we knew; do not measure until identity is known */ } return account; }
 async function signOut(wipe) { // true only when the server confirmed; otherwise the account stays and the caller says so
   try { const r = await fetch(wipe ? "/api/account/delete" : "/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); if (!r.ok) return false; } catch { return false; }
-  account = null; return true;
+  account = null; metricsIdentityReady = true; return true;
 }
 // After signing out of the Family tab: back to the landing page. The family stays on the device; "Open my family" returns to it.
 function toLanding() { app.className = "app landing"; app.replaceChildren(); host = app; welcome(); window.scrollTo(0, 0); }
@@ -80,7 +80,7 @@ function authScreen() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) msg(j.error || "Something went wrong. Try again.", true);
       else if (step === "email") { step = "code"; paint(); msg("Code sent."); $e("#cd").focus(); }
-      else { account = j.user || null; measure("account_verified"); signedInScreen(); }
+      else { account = j.user || null; metricsIdentityReady = true; measure("account_verified"); signedInScreen(); }
     } catch { msg("We couldn't reach the server. Check your connection.", true); }
     b.disabled = false;
   };
