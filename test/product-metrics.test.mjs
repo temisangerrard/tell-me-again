@@ -87,3 +87,25 @@ test("guest measurement sends nothing before positive consent, omits credentials
     assert.equal(w.eval("usageAllowed()"),false);
   }finally{await a.close();}
 });
+
+test("a session-store outage cannot falsely report deletion or clear the cookie",async()=>{
+  const w=world();
+  const member=await w.sign("member@example.com");
+  const get=w.env.ACCOUNTS.get;
+  w.env.ACCOUNTS.get=()=>({session:async()=>{throw Error("temporary storage outage");}});
+  for(const path of ["/api/account/delete","/api/auth/logout"]){
+    const failed=await w.call(path,{},"POST",member.cookie);
+    assert.equal(failed.status,503);
+    assert.equal(failed.headers.get("set-cookie"),null,"retain cookie for retry");
+  }
+  assert.equal((await w.call("/api/me",null,"GET",member.cookie)).status,503);
+  assert.equal((await w.call("/api/admin/metrics",null,"GET",member.cookie)).status,503);
+  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM accounts").get().n,1);
+  w.env.ACCOUNTS.get=get;
+  assert.equal((await w.call("/api/account/delete",{},"POST","")).status,401);
+  const ok=await w.call("/api/account/delete",{},"POST",member.cookie);
+  assert.equal(ok.status,200);
+  assert.match(ok.headers.get("set-cookie"),/Max-Age=0/);
+  assert.equal(w.db.prepare("SELECT COUNT(*) AS n FROM accounts").get().n,0);
+  w.db.close();
+});

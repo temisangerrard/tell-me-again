@@ -5,7 +5,8 @@ export async function metrics(req, env, url, ip, strict, json) {
   const stub = metricsStub(env);
   if (url.pathname === "/api/admin/metrics") {
     if (req.method !== "GET") return json({error:"Use GET."},405);
-    const user = await sessionUser(req, env);
+    let user;
+    try { user = await sessionUser(req, env); } catch { return json({error:"Try again when online."},503); }
     if (!user) return json({error:"Sign in."},401);
     if (!isOwner(user, env)) return json({error:"Not allowed."},403);
     if (!stub) return json({error:"Dashboard unavailable."},503);

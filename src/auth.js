@@ -6,11 +6,10 @@ const setCookie = (v, age) => `${COOKIE}=${encodeURIComponent(v)}; Path=/; Max-A
 const stubFor = async (env, email) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(await emailKey(email)));
 export async function sessionUser(req, env) {
   if (!env.ACCOUNTS) return null;
-  try {
-    const t = cookieOf(req), i = t.indexOf(".");
-    if (i < 1 || !/^[a-f0-9]{32}$/.test(t.slice(0,i)) || !/^[a-f0-9]{64}$/.test(t.slice(i+1))) return null;
-    return await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(t.slice(0,i))).session(t.slice(i+1));
-  } catch { return null; }
+  const t = cookieOf(req), i = t.indexOf(".");
+  if (i < 1 || !/^[a-f0-9]{32}$/.test(t.slice(0,i)) || !/^[a-f0-9]{64}$/.test(t.slice(i+1))) return null;
+  // Invalid credentials are not the same as a temporarily unavailable store.
+  return await env.ACCOUNTS.get(env.ACCOUNTS.idFromName(t.slice(0,i))).session(t.slice(i+1));
 }
 export const isOwner = (user, env) => !!(user && env.ADMIN_EMAIL && normEmail(user.email) === normEmail(env.ADMIN_EMAIL));
 const publicUser = (u, env) => ({email:u.email,created:u.created,owner:isOwner(u,env)});
@@ -35,7 +34,8 @@ export async function auth(req, env, url, ip, strict, json) {
     return json({ error: "Accounts open soon. You can start a family without one right now." }, 503);
   }
   if (p === "/api/me") { // who am I, from the session cookie
-    const u = await sessionUser(req,env);
+    let u;
+    try { u = await sessionUser(req,env); } catch { return json({error:"Try again when online."},503); }
     if (!u) return json({error:"No account."},401);
     await indexAccount(env,u);
     return json({user:publicUser(u,env)});
@@ -45,15 +45,18 @@ export async function auth(req, env, url, ip, strict, json) {
   let b; try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
   if (p === "/api/auth/logout" || p === "/api/account/delete") {
     const t = cookieOf(req), i = t.indexOf("."); const clear = { "set-cookie": setCookie("", 0) };
-    const u=await sessionUser(req,env);
-    if (u) {
-      const stub=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(t.slice(0,i)));
-      if(p === "/api/account/delete") {
-        // Remove the separate account index first. A failed removal keeps the session for retry.
-        try { await registry(env)?.remove(u.id); await stub.remove(); }
-        catch { return json({error:"Try again when online."},503); }
-      } else await stub.logout(t.slice(i+1));
-    }
+    try {
+      const u=await sessionUser(req,env);
+      // A stale or absent session cannot prove account deletion.
+      if (!u && p === "/api/account/delete") return json({error:"Sign in again to delete your account."},401);
+      if (u) {
+        const stub=env.ACCOUNTS.get(env.ACCOUNTS.idFromName(t.slice(0,i)));
+        if(p === "/api/account/delete") {
+          // Remove the separate account index first. A failed removal keeps the session for retry.
+          await registry(env)?.remove(u.id); await stub.remove();
+        } else await stub.logout(t.slice(i+1));
+      }
+    } catch { return json({error:"Try again when online."},503); }
     return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json", "cache-control": "no-store", ...clear } });
   }
   const email = normEmail(b.email); if (!validEmail(email)) return json({ error: "That email doesn't look right." }, 400);

@@ -36,7 +36,7 @@ function welcome() {
 
 // The signed-in account, if there is one. Everything else still works without it; the account only holds an email address for now.
 let account = null;
-async function refreshAccount() { try { const r = await fetch("/api/me"); account = r.ok ? (await r.json()).user : null; } catch { /* offline: keep what we knew */ } return account; }
+async function refreshAccount() { try { const r = await fetch("/api/me"); if (r.ok) account = (await r.json()).user; else if (r.status === 401) account = null; } catch { /* offline: keep what we knew */ } return account; }
 async function signOut(wipe) { // true only when the server confirmed; otherwise the account stays and the caller says so
   try { const r = await fetch(wipe ? "/api/account/delete" : "/api/auth/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }); if (!r.ok) return false; } catch { return false; }
   account = null; return true;
