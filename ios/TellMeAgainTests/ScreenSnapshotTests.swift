@@ -64,6 +64,18 @@ import PDFKit
         return (store, iv.id)
     }
 
+    func testAccountGateScreens() async throws {
+        let store = Store(root: FileManager.default.temporaryDirectory.appendingPathComponent("gated-" + UUID().uuidString),
+                          account: AccountSession(vault: BlankSnapshotVault()))
+        try await snapshot("19-account-gate", AccountRootView(store: store).environmentObject(store))
+        window.overrideUserInterfaceStyle = .dark
+        try await snapshot("20-account-gate-dark", AccountRootView(store: store).environmentObject(store))
+        window.overrideUserInterfaceStyle = .light
+        // A pre-account library must still render after upgrading without an account.
+        store.family.myName = "Fictional tester"
+        try await snapshot("21-account-gate-saved-library", AccountRootView(store: store).environmentObject(store))
+    }
+
     func testReviewScreens() async throws {
         let empty = emptyStore()
         try await snapshot("01-stories-empty", HomeView().environmentObject(empty))
@@ -104,5 +116,11 @@ import PDFKit
         XCTAssertEqual(restored.interview(id)?.story?.text, store.interview(id)?.story?.text)
         XCTAssertFalse(restored.consent.canWriteUp)
     }
+}
+
+@MainActor private struct BlankSnapshotVault: AccountVault {
+    func load() throws -> AccountCredential? { nil }
+    func save(_ credential: AccountCredential) throws { throw AccountError.secureStorage }
+    func clear() throws { }
 }
 #endif

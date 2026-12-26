@@ -71,7 +71,7 @@ struct StoryView: View {
         } else if iv.story != nil {
             StoryEditor(interviewID: id, player: player)
             if !iv.savedAnswers.isEmpty {
-                Button("Write it again") { confirmRewrite = true }.buttonStyle(SecondaryButtonStyle())
+                Button("Write it again") { confirmRewrite = true }.buttonStyle(SecondaryButtonStyle()).disabled(!store.canCreate)
             }
             if case .failed(let message) = store.writing[id] { Text(message).foregroundStyle(Theme.danger) }
         } else {
@@ -79,11 +79,12 @@ struct StoryView: View {
             Text("\(n) \(n == 1 ? "answer" : "answers") from \(iv.storyteller.isSelf ? "you" : iv.storyteller.name)")
                 .font(Theme.display(30)).accessibilityAddTraits(.isHeader)
             if case .failed(let message) = store.writing[id] { Text(message).foregroundStyle(Theme.danger) }
-            Button("Write up the story") { Task { await start() } }.buttonStyle(PrimaryButtonStyle()).disabled(n == 0)
+            Button("Write up the story") { Task { await start() } }.buttonStyle(PrimaryButtonStyle()).disabled(n == 0 || !store.canCreate)
         }
     }
 
     private func start() async {
+        guard store.canCreate else { return }
         guard store.consent.canWriteUp else { askConsent = true; return }
         player.stop()
         store.beginWriting(id)

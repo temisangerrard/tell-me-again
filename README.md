@@ -86,7 +86,8 @@ Roughly in priority order.
 - [ ] Confirm the legal status of Settley Studio (company or trading name) and update the notice wording and contact address.
 
 **Accounts**
-- [x] Optional unified email-code account entry; capture only verified accounts.
+- [x] Optional unified email-code account entry on web; capture only verified accounts.
+- [x] Native iOS requires a verified email account before starting new sessions; saved library and backup recovery remain accessible without sign-in.
 - [x] Optional first-party consented product usage and an authenticated owner dashboard.
 - [ ] Passkeys and any future account benefits (cloud backup remains separate).
 - [ ] Host identity for sittings and any paid features.

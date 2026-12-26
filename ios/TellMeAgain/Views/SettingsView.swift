@@ -36,6 +36,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            if let account = store.account { AccountSettingsSection(account: account) }
             Section("You") {
                 TextField("Your first name", text: $store.family.myName).textContentType(.givenName)
             }
@@ -224,6 +225,7 @@ struct PrivacyView: View {
                 section("Why, and your say", "Recordings of a person's voice and what they say about health, faith, family and history can be sensitive. So we only send audio anywhere after you say yes, and you can say no and still record. Say yes again or withdraw any time under Family. Only record people who know and are happy about it.")
                 section("Your rights", "You can correct story text, export or restore a protected backup, delete everything and withdraw consent. Keep the backup passphrase safe; we cannot recover it. You can also ask us by email, and you can complain to your data protection authority.")
                 Link("Full privacy notice", destination: URL(string: "https://tellagain.app/ios-privacy")!)
+                section("Account", "Your email is used to sign in and is counted among verified accounts. The account is separate from this phone’s family library. Sign out or delete your account in Family. Deleting the account does not delete recordings or books from your phone.")
                 section("Tracking", "No advertising, analytics or tracking tools.")
                 section("Children", "Don't record anyone under 16 unless a parent or guardian is happy with it and present.")
             }

@@ -26,8 +26,13 @@ final class Store: ObservableObject {
     let root: URL
     var api = APIClient()
     private var loading = false
+    let account: AccountSession?
+    private var accountObserver: AnyCancellable?
+    private var accountCredentialObserver: AnyCancellable?
+    var canCreate: Bool { account?.canCreate ?? true }
 
-    init(root: URL? = nil) {
+    init(root: URL? = nil, account: AccountSession? = nil) {
+        self.account = account
         let base = root ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("TellMeAgain", isDirectory: true)
         self.root = base
         do {
@@ -45,6 +50,12 @@ final class Store: ObservableObject {
             if let status = try? JSONDecoder.iso.decode(BackupStatus.self, from: data) {
                 lastBackup = status.date; backedUpRevisions = status.revisions
             } else { lastBackup = try? JSONDecoder.iso.decode(Date.self, from: data) }
+        }
+        if let account {
+            accountObserver = account.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+            accountCredentialObserver = account.$credential.dropFirst().sink { [weak self] credential in
+                if credential?.valid() != true { self?.cancelAllWriting() }
+            }
         }
     }
 
@@ -184,6 +195,7 @@ final class Store: ObservableObject {
     /// Starts an interview with `teller`, asked by you. Nil without your name.
     @discardableResult
     func startInterview(teller: Person, myName: String) -> UUID? {
+        guard canCreate else { return nil }
         let name = myName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         family.myName = name

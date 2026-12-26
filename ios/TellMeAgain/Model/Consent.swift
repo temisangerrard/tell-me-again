@@ -2,7 +2,7 @@ import Foundation
 
 /// Consent to send anything off the phone, as js/privacy.js keeps it: given and withdrawn with a time, tied to a notice version.
 struct Consent: Codable, Equatable {
-    static let version = "2026-12-26.1"
+    static let version = "2026-12-26.2"
 
     var transcribe = false
     var write = false

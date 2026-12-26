@@ -2,13 +2,13 @@ import SwiftUI
 
 @main
 struct TellMeAgainApp: App {
-    @StateObject private var store = Store()
+    @StateObject private var store = Store(account: AccountSession())
 
     init() { Theme.registerFonts() }
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            AccountRootView(store: store)
                 .environmentObject(store)
                 .tint(Theme.accentText)
                 .onAppear { store.recoverUnfinishedTakes() }

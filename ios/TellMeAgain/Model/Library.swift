@@ -66,6 +66,7 @@ extension Store {
 
     @discardableResult
     func saveOwnStory(title: String, text: String, photo: Data?) throws -> UUID {
+        guard canCreate else { throw AccountError.invalidSession }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty || photo != nil else { throw LibraryError.emptyStory }
         let name = family.myName.trimmingCharacters(in: .whitespacesAndNewlines)
