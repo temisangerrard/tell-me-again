@@ -36,7 +36,7 @@ test("with stories, Book shows the count and pages, the stories in it, and the m
 test("Family is one page: people, the family, words to spell right, your stories, text size; no avatars, colours, themes or games", () => withApp((w, d) => {
   w.eval('S.step = 7; S.name = "Ade"; S.people = [{ n: "Mum", born: "1955" }]; render()');
   const box = mount(w, d, "renderFamily");
-  assert.deepEqual([...box.querySelectorAll("h2.sec")].map((h) => h.textContent), ["How it looks", "People", "The family", "Hearing them right", "Your stories", "About"]);
+  assert.deepEqual([...box.querySelectorAll("h2.sec")].map((h) => h.textContent), ["Account", "Help improve the app", "How it looks", "People", "The family", "Hearing them right", "Your stories", "About"]);
   assert.match(box.textContent, /Where the family comes from/);
   assert.ok(box.querySelector("#hints"), "names to spell right");
   for (const gone of [/Avatar/, /Family colour/, /This season/, /Game sounds/, /Clean white/, /Theme/]) assert.doesNotMatch(box.textContent, gone);

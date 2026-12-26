@@ -52,7 +52,7 @@ npx wrangler deploy
 - Copy: if a string isn't needed, delete it. No taglines, helper text or captions that restate a label, defend a choice or calm a worry. Keep only a real consequence at the moment of choosing, a scope or compatibility fact, what an empty state means and what to do next, and units on bare values. If a screen needs explaining, fix the layout. Cut whole clauses, don't reword them. Target: Linear's site, Apple Notes.
 - Anti-slop: human copy, no hand-drawn or flat-illustrated faces (the landing cast is rendered 3D clay from tools/blender, approved by the owner), flat cards. White is the default theme; warm and night are options. Accent colours must pass contrast (`onAccent()`).
 - **No audio is stored on our servers.** Audio is sent for transcription and discarded; recordings and text live on the user's device. Cloud storage is a future *paid* feature, not a default.
-- No analytics, A/B-testing or visitor-tracking tools (RoutingCat, Google Analytics and the like) without the owner's decision. The landing page and privacy notice promise no tracking and no cookies; such a tool sets a long-lived visitor cookie and sends visitor data to a third party, so it needs the privacy notice, the landing copy, a consent step and a data processing agreement changed first.
+- The owner approved optional first-party usage measurement on 26 December 2026. Do not introduce third-party trackers, analytics cookies, session replay, or any personal/family content in metrics. Consent is off until the person chooses it, can be withdrawn, and is separate from AI and recording consent. See docs/product-metrics.md. Any wider tracking needs the owner's separate decision and privacy review.
 - Solo "Play a bot" is the one online feature that needs no consent step because it sends no personal data: only the neutral name "You", the bot's name and the moves. Keep it that way.
 - Anything that sends audio or data off the device needs explicit consent first (`grantConsent` / `withdrawConsent`, notice in `privacySheet`). Bump `PRIVACY_V` when the notice changes.
 - Controller: Settley Studio, run by Temisan Agbajoh. This is a separate product from Settley: don't send its email from `settley.co`.
@@ -86,7 +86,9 @@ Roughly in priority order.
 - [ ] Confirm the legal status of Settley Studio (company or trading name) and update the notice wording and contact address.
 
 **Accounts**
-- [ ] Email-code sign-in, then passkey. The screens exist (`authScreen` in `index.html`) and call `/api/auth/start` and `/api/auth/verify`, which are stubs in `src/worker.js` that answer 503 "Accounts open soon" and store nothing. Build the real endpoints (code generation, expiry, rate limits, sessions, passkeys). Needs a sending domain for this product (not `settley.co`). The passkey button is disabled until then.
+- [x] Optional unified email-code account entry; capture only verified accounts.
+- [x] Optional first-party consented product usage and an authenticated owner dashboard.
+- [ ] Passkeys and any future account benefits (cloud backup remains separate).
 - [ ] Host identity for sittings and any paid features.
 
 **Voice sitting**

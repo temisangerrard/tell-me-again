@@ -5,3 +5,5 @@ loadClips().then(() => { groupOldClips(); pruneStories(); const sit = document.g
 watchForUpdates();
 refreshAccount().then(() => { if (S.step === 0 && account && !document.querySelector(".authwrap")) render(); // the landing page shows who is signed in
   const f = document.getElementById("family"); if (f && !f.hidden && typeof renderFamily === "function") renderFamily(f); });
+
+retryUsageDeletion(); measure("app_open");

@@ -79,3 +79,12 @@
 }
 @media (max-width:400px) { .game-sample { grid-template-columns:1fr; } .game-sample svg { width:180px; max-width:100%; } }
 .signin.signed { font:600 .85rem var(--sans); padding:8px 12px; border-radius:99px; background:var(--surface2); color:var(--muted); max-width:46vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.usage-invite { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; padding:14px 0; font-size:.92rem; color:var(--muted); }
+.usage-invite p { margin:0; flex:1 1 240px; }
+.usage-invite div { display:flex; gap:12px; }
+.usage-invite button { color:var(--text); background:none; padding:0 2px; border:0; min-height:44px; text-decoration:underline; font:inherit; }
+.account-nudge { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; color:var(--muted); font-size:.9rem; }
+.owner-total { font-size:2.7rem; line-height:1; margin:12px 0 6px; font-weight:600; font-variant-numeric:tabular-nums; }
+.owner-results h3 { margin:24px 0 6px; }
+.owner-results .facts { margin:8px 0 16px; }

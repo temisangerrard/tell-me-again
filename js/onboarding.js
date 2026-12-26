@@ -9,7 +9,7 @@ const FAQ = `<div class="faq">
     </div>`;
 function welcome() {
   const el = $(`<section class="welcome">
-    <header class="wtop"><div class="mark"><img src="art/icons/mark.svg" alt="" width="34" height="34">Tell me again</div><div class="acts">${account ? `<span class="signin signed" title="Signed in">${esc(account.email)}</span><button class="signin" type="button" id="so">Sign out</button>` : ""}</div></header>
+    <header class="wtop"><div class="mark"><img src="art/icons/mark.svg" alt="" width="34" height="34">Tell me again</div><div class="acts">${account ? `<span class="signin signed" title="Signed in">${esc(account.email)}</span><button class="signin" type="button" id="so">Sign out</button>` : `<button class="signin" type="button" id="si">Sign in</button>`}</div></header>
     <div class="landing-hero">
       <div class="hero2">
         <h1>Keep the stories only <mark>your family</mark> can tell.</h1>
@@ -23,12 +23,14 @@ function welcome() {
     <footer class="foot"><span>Made by Settley Studio</span><button type="button" id="restore-welcome">Restore backup</button><button type="button" id="pvl">Privacy</button><a href="mailto:${PRIVACY_MAIL}">Contact</a></footer>
   </section>`);
   host.append(el); wireLanding(el);
+  const usage=usageInvite(); if(usage) el.querySelector(".landing-hero").after(usage);
   el.querySelector("#restore-welcome").onclick = () => { const b = $(`<div><h2>Restore backup</h2></div>`); backupControls(b, false); const close = sheet("Restore backup", b); b.append(closeBtn(close)); };
   el.querySelector("#pvl").onclick = privacySheet;
   const returning = S.step === 7; // someone with a family on this device, shown the landing after signing out
   el.querySelector("#go").onclick = () => returning ? render() : go(FLOW_START); el.querySelector("#go2").onclick = () => returning ? render() : go(FLOW_START);
   if (returning) { el.querySelector("#go").textContent = "Open my family"; el.querySelector("#go2").textContent = "Open my family"; }
-  if (el.querySelector("#si")) el.querySelector("#si").onclick = () => authScreen("in");
+  if (el.querySelector("#si")) el.querySelector("#si").onclick = () => authScreen();
+  if (account?.owner) { const b=$('<button class="signin" type="button">Dashboard</button>'); b.onclick=()=>ownerDashboard(); el.querySelector(".acts").prepend(b); }
   if (el.querySelector("#so")) el.querySelector("#so").onclick = async () => { if (await signOut(false)) toLanding(); else el.querySelector("#so").textContent = "Offline, try again"; };
 }
 
@@ -47,41 +49,38 @@ function signedInScreen() {
   const el = $(`<section class="authwrap"><h1>You're in.</h1><p class="sub">Signed in as <b>${esc(account && account.email || "")}</b>. Your family and recordings stay on this device. You can sign out or delete the account any time under Family.</p><button class="cta" id="ok" type="button">Continue</button></section>`);
   app.append(el); host = app;
   el.querySelector("#ok").onclick = () => { if (S.step === 0) { go(FLOW_START); return; } /* no family on this device yet: carry on into making one */ render(); if (S.step === 7) { const f = document.querySelector('[data-t="family"]'); if (f) f.click(); } };
+  if(account?.owner){const b=$('<button class="btn" type="button">Product dashboard</button>'); b.onclick=()=>ownerDashboard();el.append(b);}
   el.querySelector("#ok").focus();
 }
-// Sign in / create account. Email code first, passkey after that. The server answers "not yet" until accounts are switched on.
-function authScreen(mode = "up") {
+// One email-code entry for returning and new members; accounts are never a recording gate.
+function authScreen() {
   app.className = "app"; app.replaceChildren();
   const el = $(`<section class="authwrap">
     <div class="top"><button class="back" id="ab" aria-label="Back" type="button">${ICON.back}</button></div>
-    <h1 id="ah"></h1>
-    <div class="seg" role="group" aria-label="Create an account or sign in"><button type="button" data-m="up" aria-pressed="false">Create account</button><button type="button" data-m="in" aria-pressed="false">Sign in</button></div>
+    <h1>Continue with email</h1><p class="sub">Optional. Your stories stay on this device.</p>
     <label class="field" id="ef"><span class="lbl">Email</span><input class="inp sm" id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@example.com"></label>
     <label class="field" id="cf" hidden><span class="lbl">Code</span><input class="inp" id="cd" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
     <button class="cta" id="go" type="button">Email me a code</button>
     <button class="btn ghost" id="skip" type="button" style="color:var(--muted)">Continue without an account</button>
     <p class="msg" id="mg" role="status"></p>
-    <p class="legal">By continuing you accept the <button type="button" id="pv">privacy notice</button>.</p></section>`);
+    <p class="legal">Read the <button type="button" id="pv">privacy notice</button>.</p></section>`);
   app.append(el); host = app;
   const $e = (i) => el.querySelector(i), msg = (t, bad) => { $e("#mg").textContent = t; $e("#mg").className = "msg" + (bad ? " bad" : ""); };
   let step = "email";
   const paint = () => {
-    $e("#ah").textContent = mode === "up" ? "Create your account" : "Sign in";
-        el.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.m === mode));
     $e("#cf").hidden = step === "email"; $e("#go").textContent = step === "email" ? "Email me a code" : "Check the code";
   };
-  el.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { mode = b.dataset.m; step = "email"; msg(""); paint(); });
   $e("#ab").onclick = () => render(); $e("#skip").onclick = () => (S.step > 0 ? render() : go(FLOW_START)); $e("#pv").onclick = privacySheet;
   $e("#go").onclick = async () => {
     const email = $e("#em").value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg("That email doesn't look right.", true);
     const b = $e("#go"); b.disabled = true; msg("");
     try {
-      const r = await fetch(step === "email" ? "/api/auth/start" : "/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code: $e("#cd").value.trim(), mode }) });
+      const r = await fetch(step === "email" ? "/api/auth/start" : "/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code: $e("#cd").value.trim(), mode: "continue" }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) msg(j.error || "Something went wrong. Try again.", true);
       else if (step === "email") { step = "code"; paint(); msg("Code sent."); $e("#cd").focus(); }
-      else { account = j.user || null; signedInScreen(); }
+      else { account = j.user || null; measure("account_verified"); signedInScreen(); }
     } catch { msg("We couldn't reach the server. Check your connection.", true); }
     b.disabled = false;
   };

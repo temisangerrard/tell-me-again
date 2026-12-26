@@ -7,6 +7,8 @@ import { followup } from "./followup.js";
 import { illustrate } from "./illustrate.js";
 import { auth } from "./auth.js";
 export { Account } from "./account.js";
+export { ProductMetrics } from "./metrics.js";
+import { metrics } from "./metrics-api.js";
 
 // Exact, serialised rate counter (Cloudflare's built-in limiter is approximate across locations).
 // One instance per hashed address; it stores only timestamps and erases itself shortly after the window.
@@ -19,7 +21,7 @@ export class Limiter extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 const ipKey = async (ip) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("family-sitting:" + ip))).slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const strict = async (env, name, who, limit, windowMs) => { try { return await env.LIMITER.get(env.LIMITER.idFromName(name + ":" + (await ipKey(who)))).hit(limit, windowMs); } catch { return true; } };
+const strict = async (env, name, who, limit, windowMs, failClosed = false) => { try { return await env.LIMITER.get(env.LIMITER.idFromName(name + ":" + (await ipKey(who)))).hit(limit, windowMs); } catch { return !failClosed; } };
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
@@ -58,10 +60,11 @@ export default {
     const url = new URL(req.url);
     // Browsers attach Origin to POST requests. Refuse other sites so a random page can't spend our limits.
     const origin = req.headers.get("origin");
-    if (origin && new URL(origin).host !== url.host) return json({ error: "Not allowed." }, 403);
+    if (origin && origin !== url.origin) return json({ error: "Not allowed." }, 403);
 
     const ip = req.headers.get("cf-connecting-ip") || "unknown";
     if (url.pathname.startsWith("/api/auth/") || url.pathname === "/api/me" || url.pathname === "/api/account/delete") return auth(req, env, url, ip, strict, json);
+    if (url.pathname === "/api/metrics" || url.pathname === "/api/admin/metrics") return metrics(req, env, url, ip, strict, json);
     if (url.pathname === "/api/transcribe") return transcribe(req, env, url, ip);
     if (url.pathname === "/api/lore") return lore(req, env, ip, strict, json);
     if (url.pathname === "/api/story") return story(req, env, ip, strict, json);

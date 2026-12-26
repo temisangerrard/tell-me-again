@@ -32,7 +32,7 @@ function themePicker() {
 }
 // Screen change: re-render, jump to top, hand focus to the new heading so keyboard and screen-reader users land in the right place.
 const go = (n) => {
-  S.step = n; save(); render(); navMark(); window.scrollTo(0, 0);
+  const completed = n === 7 && S.step !== 7; S.step = n; save(); render(); if(completed)measure("setup_completed"); navMark(); window.scrollTo(0, 0);
   const h = host.querySelector("h1, h2, .title"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 };
 const enterNext = (el, fn) => el.addEventListener("keydown", (e) => {

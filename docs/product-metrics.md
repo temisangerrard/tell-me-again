@@ -1,0 +1,13 @@
+# Accounts and measurement
+
+Tell Me Again works without an account and without analytics consent. The email-code account entry is available from the landing page and Family, and invited after a saved story. It does not sync recordings or family details. A verified address is for account access, not marketing.
+
+The registered count is the number of non-owner verified accounts indexed since this release. Existing accounts enter the index next time they use their valid session or verify. The count is not a total of all historical accounts, nor a measure of people who use the app locally. Account deletion removes its index record. Failed index writes do not prevent sign-in and are retried at the next authenticated visit.
+
+The usage dashboard is separate. Its 30-day window shows distinct consenting browser installations for each event, not people, or a sequential conversion funnel. A returning installation opened the app on at least two UTC days. Download requests, completed share calls and print requests are separate; the app cannot verify that a physical book or PDF was produced after the browser's print dialog.
+
+Consent is optional and off by default. On enable, the browser generates a random ID outside family backup data. The client sends only that ID, an allowlisted event name and measurement version, with no cookie/referrer. The server assigns the UTC date and deduplicates one event per device/date. Raw event rows expire after 90 days using an alarm. Withdrawal stops events immediately, clears the ID, and attempts deletion of that ID's rows, retrying on reconnect. Temporary deletion markers (random IDs only, 90 days for device events and one day for deleted accounts) block delayed requests; they contain no usage history or email. No email, story text, names, recordings, photos, locations, device fingerprint, or URLs are accepted by the endpoint. Anonymous consent records are not connected to account identity.
+
+The new SQLite-backed ProductMetrics Durable Object is provisioned by migration v5. The worker config uses the public product contact address as the owner email; only an authenticated, verified session matching ADMIN_EMAIL can access /api/admin/metrics. Missing admin config denies access; member sessions receive 403; anonymous sessions receive 401. The owner opens Product dashboard immediately after email verification or under Family. No private family material appears in it. No new subscription is required.
+
+Use actual user feedback to improve onboarding; no sample events are transmitted from development fixtures. Before marketing or adding a third-party analytics service, obtain the owner's decision and review the privacy notice and consent separately.
