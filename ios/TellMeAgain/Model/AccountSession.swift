@@ -9,6 +9,9 @@ import Security
 }
 
 struct KeychainAccountVault: AccountVault {
+    // The non-identifying flag prevents an old Keychain item from unlocking the app if
+    // the device could not remove it after a server revocation or local sign-out.
+    private let revokedKey = "nativeAccountCredentialRevoked"
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "app.tellagain.ios.account",
@@ -17,6 +20,7 @@ struct KeychainAccountVault: AccountVault {
     }
 
     func load() throws -> AccountCredential? {
+        if UserDefaults.standard.bool(forKey: revokedKey) { return nil }
         var request = query
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -37,9 +41,11 @@ struct KeychainAccountVault: AccountVault {
         if status == errSecDuplicateItem {
             guard SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecSuccess else { throw AccountError.secureStorage }
         } else if status != errSecSuccess { throw AccountError.secureStorage }
+        UserDefaults.standard.set(false, forKey: revokedKey)
     }
 
     func clear() throws {
+        UserDefaults.standard.set(true, forKey: revokedKey)
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw AccountError.secureStorage }
     }
@@ -146,7 +152,11 @@ struct KeychainAccountVault: AccountVault {
             try vault.clear()
             credential = nil
             pendingEmail = nil
-        } catch { self.error = error.localizedDescription; return }
+        } catch {
+            credential = nil
+            pendingEmail = nil
+            self.error = error.localizedDescription
+        }
         if let token {
             do { try await service.end(token: token, delete: false) }
             catch AccountError.invalidSession { }
@@ -168,6 +178,11 @@ struct KeychainAccountVault: AccountVault {
             pendingEmail = nil
             do { try vault.clear() }
             catch { self.error = "Account deleted. The phone couldn’t clear its expired sign-in." }
+        } catch AccountError.invalidSession {
+            credential = nil
+            pendingEmail = nil
+            try? vault.clear()
+            self.error = "Sign in again to delete your account."
         } catch {
             self.error = error.localizedDescription
         }
