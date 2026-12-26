@@ -16,7 +16,8 @@ struct ProtectedBackupTests {
     @Test func sealAuthenticationRejectsTamperedCiphertext() throws {
         let sealed = try ProtectedBackup.seal(Data("fictional memory".utf8), passphrase: "family story passphrase")
         var value = try #require(JSONSerialization.jsonObject(with: sealed) as? [String: Any])
-        var cipher = try #require(Data(base64Encoded: try #require(value["data"] as? String)))
+        let encoded = try #require(value["data"] as? String)
+        var cipher = try #require(Data(base64Encoded: encoded))
         cipher[0] ^= 1
         value["data"] = cipher.base64EncodedString()
         let tampered = try JSONSerialization.data(withJSONObject: value)
@@ -61,8 +62,10 @@ struct ProtectedBackupTests {
         source.family.myName = "Fictional tester"
         source.consent.grant()
         let backup = try source.makeBackup()
+        let encrypted = try ProtectedBackup.seal(JSONEncoder.iso.encode(backup), passphrase: "fictional family password")
+        let restored = try JSONDecoder.iso.decode(LibraryBackup.self, from: ProtectedBackup.open(encrypted, passphrase: "fictional family password"))
         let destination = Store(root: base.appendingPathComponent("destination"))
-        try destination.restoreBackup(backup)
+        try destination.restoreBackup(restored)
         let disk = try JSONDecoder.iso.decode(FamilyDisk.self, from: Data(contentsOf: destination.root.appendingPathComponent("family.json")))
         #expect(!disk.consent.canWriteUp)
         #expect(!destination.consent.canWriteUp)
